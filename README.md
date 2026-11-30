@@ -20,7 +20,7 @@ This repository contains the Flutter mobile app. The group’s Django website pr
 
 | Name | NPM | GitHub | Module |
 |---|---|---|---|
-| Rebecca Love Lianov Simanjuntak | 2506637110 | TBD | [Product Discovery](#product-discovery) |
+| Rebecca Love Lianov Simanjuntak | 2506637110 | beccaovels | [Product Discovery](#product-discovery) |
 | Aryan Alexander Rinaldi | 2506636895 | aryanalexander-cmyk | [Food of the Day](#food-of-the-day) |
 | Muhammad Reyhan Attarizky | 2506637086 | REYHANCSUI25 | [Meal Plan](#meal-plan) |
 | Alyssa Rahma Adjani | 2506558466 | alyssasaaa | [Product Comparison](#product-comparison) |
