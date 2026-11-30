@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import '../../features/main/screens/discover_page.dart';
 import '../../features/food_of_the_day/screens/food_of_the_day_page.dart';
 import '../../features/meal_plan/screens/meal_plan_page.dart';
@@ -41,18 +42,32 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_titles[_selectedIndex])),
+      backgroundColor: AppColors.bgCanvas,
+      appBar: AppBar(
+        title: Text(
+          _titles[_selectedIndex],
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: AppColors.bgCanvas,
+        elevation: 0,
+        foregroundColor: AppColors.textPrimary,
+      ),
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
             const DrawerHeader(
-              decoration: BoxDecoration(color: Colors.green),
+              decoration: BoxDecoration(color: AppColors.brand),
               child: Align(
                 alignment: Alignment.bottomLeft,
                 child: Text(
                   'Spoonfed',
-                  style: TextStyle(color: Colors.white, fontSize: 22),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
                 ),
               ),
             ),
