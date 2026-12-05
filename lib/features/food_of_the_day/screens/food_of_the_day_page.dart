@@ -2,16 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
 import '../models/meal_of_the_day.dart';
 import '../models/past_meal_item.dart';
 import '../services/food_of_the_day_service.dart';
 import '../widgets/meal_hero_card.dart';
+import '../widgets/figma_buttons.dart';
 import 'recipe_detail_page.dart';
 import 'past_meals_page.dart';
+import 'saved_meals_list_page.dart';
 
-/// Landing screen for the Food of the Day module matching Figma MB13.
+/// Landing screen for Food of the Day matching Figma MB13 (`MB13 — Meal of the Day`).
 class FoodOfTheDayPage extends StatefulWidget {
-  const FoodOfTheDayPage({super.key});
+  final VoidCallback? onBrowseRecipes;
+
+  const FoodOfTheDayPage({
+    super.key,
+    this.onBrowseRecipes,
+  });
 
   @override
   State<FoodOfTheDayPage> createState() => _FoodOfTheDayPageState();
@@ -21,7 +29,6 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
   late Future<MealListResponse> _mealsFuture;
   MealOfTheDay? _todayMeal;
   List<PastMealItem> _pastMeals = [];
-  bool _isSaving = false;
 
   @override
   void initState() {
@@ -44,42 +51,6 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
     });
   }
 
-  Future<void> _handleToggleSave() async {
-    if (_todayMeal == null || _isSaving) return;
-    setState(() => _isSaving = true);
-
-    final request = context.read<CookieRequest>();
-    final service = FoodOfTheDayService(request);
-    final result = await service.toggleSaveMeal(
-      _todayMeal!.id,
-      recipeTitle: _todayMeal!.recipe?.title,
-    );
-
-    if (!mounted) return;
-    setState(() => _isSaving = false);
-
-    if (result.success && result.data != null) {
-      final newSavedState = result.data!;
-      setState(() {
-        _todayMeal = _todayMeal!.copyWith(isSaved: newSavedState);
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.message ?? (newSavedState ? 'Meal saved!' : 'Meal removed.')),
-          backgroundColor: newSavedState ? AppColors.brand : AppColors.textPrimary,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.message ?? 'Please log in to save meals.'),
-          backgroundColor: AppColors.danger,
-        ),
-      );
-    }
-  }
-
   void _navigateToRecipeDetail(MealOfTheDay meal) {
     Navigator.push(
       context,
@@ -89,10 +60,7 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
           initialMeal: meal,
         ),
       ),
-    ).then((_) {
-      // Refresh state when coming back from detail page in case comments or bookmark changed
-      _loadMeals();
-    });
+    ).then((_) => _loadMeals());
   }
 
   void _navigateToPastMeals() {
@@ -102,6 +70,28 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
         builder: (_) => PastMealsPage(initialPastMeals: _pastMeals),
       ),
     );
+  }
+
+  void _navigateToSavedMeals() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const SavedMealsListPage(),
+      ),
+    );
+  }
+
+  void _handleBrowseRecipes() {
+    if (widget.onBrowseRecipes != null) {
+      widget.onBrowseRecipes!();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Open the Plan tab to browse all recipes.'),
+          backgroundColor: AppColors.brand,
+        ),
+      );
+    }
   }
 
   @override
@@ -118,44 +108,27 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
           }
 
           if (snapshot.hasError && _todayMeal == null) {
-            return Center(
-              child: Padding(
+            return RefreshIndicator(
+              color: AppColors.brand,
+              onRefresh: () async => _loadMeals(),
+              child: ListView(
                 padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.wifi_off, size: 56, color: AppColors.danger),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Could not connect to SpoonFeed',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${snapshot.error}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton.icon(
-                      onPressed: _loadMeals,
-                      icon: const Icon(Icons.refresh, size: 18),
-                      label: const Text('Retry'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.brand,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                children: [
+                  Text(
+                    'Meal of the Day',
+                    style: AppTypography.h2Serif(color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    '${snapshot.error}'.replaceFirst('Exception: ', ''),
+                    style: AppTypography.body(color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 16),
+                  SpoonFeedPrimaryButton(
+                    label: 'Retry',
+                    onPressed: _loadMeals,
+                  ),
+                ],
               ),
             );
           }
@@ -166,103 +139,47 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
             color: AppColors.brand,
             onRefresh: () async => _loadMeals(),
             child: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(24),
               children: [
-                // Header section
-                const Text(
-                  'Today on SpoonFeed',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
+                Text(
+                  'Meal of the Day',
+                  style: AppTypography.h2Serif(color: AppColors.textPrimary),
                 ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Fresh, curated daily recipe tailored to your nutritional needs.',
-                  style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
-                ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
 
-                // Meal Hero Card (Figma MB13)
-                MealHeroCard(
+                RecipePhoto(imageUrl: meal.recipe?.image),
+                const SizedBox(height: 16),
+
+                MealFeatureCard(
                   meal: meal,
-                  onViewRecipe: () => _navigateToRecipeDetail(meal),
-                  onToggleSave: _handleToggleSave,
-                  onViewPastMeals: _navigateToPastMeals,
-                  isSaving: _isSaving,
+                  onTap: () => _navigateToRecipeDetail(meal),
                 ),
+                const SizedBox(height: 16),
 
-                const SizedBox(height: 24),
+                SpoonFeedPrimaryButton(
+                  label: 'View recipe',
+                  onPressed: () => _navigateToRecipeDetail(meal),
+                ),
+                const SizedBox(height: 16),
 
-                // Secondary section: Past meals preview
-                if (_pastMeals.isNotEmpty) ...[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Past Featured Meals',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _navigateToPastMeals,
-                        style: TextButton.styleFrom(foregroundColor: AppColors.brand),
-                        child: const Row(
-                          children: [
-                            Text('See all', style: TextStyle(fontWeight: FontWeight.w600)),
-                            SizedBox(width: 4),
-                            Icon(Icons.arrow_forward_ios, size: 12),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
+                SpoonFeedSecondaryButton(
+                  label: 'Browse recipes',
+                  onPressed: _handleBrowseRecipes,
+                ),
+                const SizedBox(height: 16),
 
-                  ..._pastMeals.take(3).map((past) {
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      decoration: BoxDecoration(
-                        color: AppColors.bgSurface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.borderDefault),
-                      ),
-                      child: ListTile(
-                        leading: const CircleAvatar(
-                          backgroundColor: AppColors.brandSubtle,
-                          child: Icon(Icons.history, color: AppColors.brand, size: 20),
-                        ),
-                        title: Text(
-                          'Featured Meal #${past.id}',
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                        ),
-                        subtitle: Text(
-                          past.date,
-                          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
-                        ),
-                        trailing: const Icon(
-                          Icons.arrow_forward_ios,
-                          size: 14,
-                          color: AppColors.textTertiary,
-                        ),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => RecipeDetailPage(mealId: past.id),
-                            ),
-                          ).then((_) => _loadMeals());
-                        },
-                      ),
-                    );
-                  }),
-                ],
+                MobileListItem(
+                  title: 'Past meals',
+                  detail: 'Explore the featured meal archive.',
+                  onTap: _navigateToPastMeals,
+                ),
+                const SizedBox(height: 16),
 
-                const SizedBox(height: 32),
+                MobileListItem(
+                  title: 'Saved meals',
+                  detail: 'View your saved recipe snapshots.',
+                  onTap: _navigateToSavedMeals,
+                ),
               ],
             ),
           );

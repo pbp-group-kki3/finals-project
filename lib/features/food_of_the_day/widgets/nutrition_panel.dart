@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
 import '../models/recipe_detail.dart';
 
-/// Nutrition breakdown panel matching Figma MB14.
+/// Nutrition panel matching Figma MB14 & MB48 (`Panel / Nutrition`).
 class NutritionPanel extends StatelessWidget {
   final RecipeDetail recipe;
 
@@ -12,157 +13,74 @@ class NutritionPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: AppColors.bgSurface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderDefault),
-      ),
       padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.bgCanvas,
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Nutrition per serving',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+          Text(
+            'Nutrition per serving',
+            style: AppTypography.title(color: AppColors.textPrimary),
+          ),
+          const SizedBox(height: 12),
+          if (recipe.keyNutrients.isNotEmpty)
+            ...recipe.keyNutrients.map(
+              (item) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.name,
+                        style: AppTypography.bodySmall(color: AppColors.textMuted),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      item.display,
+                      style: AppTypography.label(color: AppColors.textPrimary),
+                    ),
+                  ],
                 ),
               ),
-              if (recipe.healthScore != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.brandSubtle,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.brandLight),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.favorite, size: 14, color: AppColors.brand),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Score ${recipe.healthScore!.round()}/100',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.brand,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Key Nutrients
-          if (recipe.keyNutrients.isNotEmpty)
-            Column(
-              children: recipe.keyNutrients.map((item) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        item.name,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      Text(
-                        item.display,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
             )
           else if (recipe.calories != null)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.only(bottom: 12),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Calories',
-                    style: TextStyle(fontSize: 15, color: AppColors.textSecondary),
-                  ),
-                  Text(
-                    '${recipe.calories} kcal',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                  Expanded(
+                    child: Text(
+                      'Calories',
+                      style: AppTypography.bodySmall(color: AppColors.textMuted),
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${recipe.calories} kcal',
+                    style: AppTypography.label(color: AppColors.textPrimary),
+                  ),
                 ],
+              ),
+            ),
+          if (recipe.didYouKnow.isNotEmpty)
+            ...recipe.didYouKnow.map(
+              (fact) => Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  fact,
+                  style: AppTypography.caption(color: AppColors.textTertiary),
+                ),
               ),
             )
           else
-            const Text(
-              'Detailed nutritional values not available.',
-              style: TextStyle(fontSize: 14, color: AppColors.textTertiary),
+            Text(
+              'Additional nutrition details are not available in this saved recipe.',
+              style: AppTypography.caption(color: AppColors.textTertiary),
             ),
-
-          // Did You Know? Micronutrient callouts
-          if (recipe.didYouKnow.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            const Divider(color: AppColors.borderSubtle),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.brandSubtle,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.lightbulb_outline, size: 16, color: AppColors.brand),
-                      SizedBox(width: 6),
-                      Text(
-                        'Did you know?',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                          color: AppColors.brand,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ...recipe.didYouKnow.map(
-                    (fact) => Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        '• $fact',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textPrimary,
-                          height: 1.3,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );
