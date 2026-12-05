@@ -11,7 +11,7 @@ This repository contains the Flutter mobile app. The group’s Django website pr
 | Flutter repository · Checkpoint 1 submission | [pbp-group-kki3/finals-project](https://github.com/pbp-group-kki3/finals-project) |
 | Django backend repository | [pbp-group-kki3/midterm-project](https://github.com/pbp-group-kki3/midterm-project) |
 | PWS deployment · API base URL | TBD |
-| Figma design | TBD |
+| Figma design | [SpoonFeed Mobile Wireframes](https://www.figma.com/design/CPywGGQPpltri1IsAXi0hK/PBP-MIDTERM-PROJECT---KKI-KELOMPOK-3?node-id=1122-10105) |
 | APK · GitHub Release | TBD |
 | Bitrise build | TBD |
 | SCELE submission page | TBD |

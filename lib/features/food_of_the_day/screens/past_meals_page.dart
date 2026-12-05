@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
 import '../models/past_meal_item.dart';
 import '../services/food_of_the_day_service.dart';
+import '../widgets/spoonfeed_header.dart';
+import '../widgets/figma_buttons.dart';
 import 'recipe_detail_page.dart';
 
-/// Screen displaying the archive of past featured meals matching Figma MB42.
+/// Archive screen of past featured meals matching Figma MB42 (`MB42 — Featured meal archive`).
 class PastMealsPage extends StatefulWidget {
   final List<PastMealItem>? initialPastMeals;
 
@@ -22,7 +25,7 @@ class _PastMealsPageState extends State<PastMealsPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialPastMeals != null && widget.initialPastMeals!.isNotEmpty) {
+    if (widget.initialPastMeals != null) {
       _pastMealsFuture = Future.value(widget.initialPastMeals);
     } else {
       _pastMealsFuture = _fetchPastMeals();
@@ -43,28 +46,31 @@ class _PastMealsPageState extends State<PastMealsPage> {
     try {
       final parsed = DateTime.parse(rawDate);
       const months = [
-        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December',
       ];
-      return '${parsed.day} ${months[parsed.month - 1]} ${parsed.year}';
+      return '${parsed.day} ${months[parsed.month - 1]}';
     } catch (_) {
       return rawDate;
     }
+  }
+
+  String _buildDetailLine(PastMealItem meal) {
+    final parts = <String>[_formatDate(meal.date)];
+    if (meal.readyInMinutes != null) {
+      parts.add('${meal.readyInMinutes} min');
+    }
+    if (meal.servings != null) {
+      parts.add('Serves ${meal.servings}');
+    }
+    return parts.join(' · ');
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgCanvas,
-      appBar: AppBar(
-        title: const Text(
-          'Past Featured Meals',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-        ),
-        backgroundColor: AppColors.bgCanvas,
-        elevation: 0,
-        foregroundColor: AppColors.textPrimary,
-      ),
+      appBar: const SpoonFeedHeader(),
       body: FutureBuilder<List<PastMealItem>>(
         future: _pastMealsFuture,
         builder: (context, snapshot) {
@@ -75,104 +81,78 @@ class _PastMealsPageState extends State<PastMealsPage> {
           }
 
           if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
-                    const SizedBox(height: 12),
-                    Text(
-                      '${snapshot.error}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.textSecondary),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () {
-                        setState(() {
-                          _pastMealsFuture = _fetchPastMeals();
-                        });
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.brand,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Past meals',
+                    style: AppTypography.h2Serif(color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    '${snapshot.error}'.replaceFirst('Exception: ', ''),
+                    style: AppTypography.body(color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 16),
+                  SpoonFeedPrimaryButton(
+                    label: 'Retry',
+                    onPressed: () {
+                      setState(() {
+                        _pastMealsFuture = _fetchPastMeals();
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  SpoonFeedSecondaryButton(
+                    label: "Back to today's meal",
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
               ),
             );
           }
 
           final meals = snapshot.data ?? [];
-          if (meals.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'No past meals in the archive yet.',
-                  style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
-                ),
+          return ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              Text(
+                'Past meals',
+                style: AppTypography.h2Serif(color: AppColors.textPrimary),
               ),
-            );
-          }
-
-          return ListView.separated(
-            padding: const EdgeInsets.all(20),
-            itemCount: meals.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              final meal = meals[index];
-              return Container(
-                decoration: BoxDecoration(
-                  color: AppColors.bgSurface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.borderDefault),
+              const SizedBox(height: 16),
+              if (meals.isEmpty) ...[
+                Text(
+                  'No past meals in the archive yet.',
+                  style: AppTypography.body(color: AppColors.textSecondary),
                 ),
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                  leading: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.brandSubtle,
-                      borderRadius: BorderRadius.circular(10),
+                const SizedBox(height: 16),
+              ] else ...[
+                ...meals.map((meal) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: MobileListItem(
+                      title: meal.title ?? 'Featured meal #${meal.id}',
+                      detail: _buildDetailLine(meal),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => RecipeDetailPage(mealId: meal.id),
+                          ),
+                        );
+                      },
                     ),
-                    child: const Icon(Icons.restaurant, color: AppColors.brand, size: 22),
-                  ),
-                  title: Text(
-                    'Featured Meal #${meal.id}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  subtitle: Text(
-                    _formatDate(meal.date),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  trailing: const Icon(
-                    Icons.arrow_forward_ios,
-                    size: 14,
-                    color: AppColors.textTertiary,
-                  ),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => RecipeDetailPage(mealId: meal.id),
-                      ),
-                    );
-                  },
-                ),
-              );
-            },
+                  );
+                }),
+              ],
+              SpoonFeedSecondaryButton(
+                label: "Back to today's meal",
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
           );
         },
       ),

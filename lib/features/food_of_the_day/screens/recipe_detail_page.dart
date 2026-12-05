@@ -2,14 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
 import '../models/meal_of_the_day.dart';
 import '../services/food_of_the_day_service.dart';
+import '../widgets/spoonfeed_header.dart';
+import '../widgets/figma_buttons.dart';
 import '../widgets/nutrition_panel.dart';
 import '../widgets/ingredients_panel.dart';
 import '../widgets/instructions_panel.dart';
 import '../widgets/comment_section.dart';
+import 'comment_posted_page.dart';
 
-/// Screen displaying the full recipe, ingredients, nutrition and community discussion matching Figma MB14.
+/// Recipe detail and community discussion screen matching Figma MB14 (`MB14 — Recipe and discussion`).
 class RecipeDetailPage extends StatefulWidget {
   final int mealId;
   final MealOfTheDay? initialMeal;
@@ -104,11 +108,13 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
         final updated = List.of(_currentMeal!.comments)..insert(0, newComment);
         _currentMeal = _currentMeal!.copyWith(comments: updated);
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Comment posted!'),
-          backgroundColor: AppColors.brand,
-          duration: Duration(seconds: 2),
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CommentPostedPage(
+            recipeTitle: _currentMeal!.recipe?.title ?? 'Featured meal',
+            comment: newComment,
+          ),
         ),
       );
     } else {
@@ -144,37 +150,29 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     }
   }
 
+  String _buildMetaLine(MealOfTheDay meal) {
+    final recipe = meal.recipe;
+    if (recipe == null) {
+      return meal.errorMessage ?? 'Recipe details from Spoonacular are unavailable.';
+    }
+    final parts = <String>[];
+    if (recipe.readyInMinutes != null) {
+      parts.add('${recipe.readyInMinutes} min');
+    }
+    if (recipe.servings != null) {
+      parts.add('Serves ${recipe.servings}');
+    }
+    if (recipe.calories != null) {
+      parts.add('${recipe.calories} kcal per serving');
+    }
+    return parts.join('  ·  ');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgCanvas,
-      appBar: AppBar(
-        title: Text(
-          _currentMeal?.recipe?.title ?? 'Recipe Details',
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        backgroundColor: AppColors.bgCanvas,
-        elevation: 0,
-        foregroundColor: AppColors.textPrimary,
-        actions: [
-          IconButton(
-            icon: _isSaving
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.brand),
-                  )
-                : Icon(
-                    _currentMeal?.isSaved == true ? Icons.bookmark : Icons.bookmark_border,
-                    color: _currentMeal?.isSaved == true ? AppColors.accent : AppColors.textPrimary,
-                  ),
-            tooltip: _currentMeal?.isSaved == true ? 'Remove bookmark' : 'Save meal',
-            onPressed: _isSaving ? null : _handleToggleSave,
-          ),
-        ],
-      ),
+      appBar: const SpoonFeedHeader(),
       body: FutureBuilder<MealOfTheDay>(
         future: _mealFuture,
         initialData: widget.initialMeal,
@@ -186,191 +184,99 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
           }
 
           if (snapshot.hasError && _currentMeal == null) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
-                    const SizedBox(height: 12),
-                    Text(
-                      '${snapshot.error}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.textSecondary),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: _loadMeal,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.brand,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Recipe details',
+                    style: AppTypography.h2Serif(color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    '${snapshot.error}'.replaceFirst('Exception: ', ''),
+                    style: AppTypography.body(color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 16),
+                  SpoonFeedPrimaryButton(
+                    label: 'Retry',
+                    onPressed: _loadMeal,
+                  ),
+                ],
               ),
             );
           }
 
           final meal = _currentMeal ?? snapshot.data!;
           final recipe = meal.recipe;
+          final metaLine = _buildMetaLine(meal);
 
           return RefreshIndicator(
             color: AppColors.brand,
             onRefresh: () async => _loadMeal(),
             child: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(24),
               children: [
-                // Hero Image Card
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: AspectRatio(
-                    aspectRatio: 16 / 10,
-                    child: recipe?.image != null && recipe!.image!.isNotEmpty
-                        ? Image.network(
-                            recipe.image!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => _buildImageFallback(),
-                          )
-                        : _buildImageFallback(),
-                  ),
+                Text(
+                  recipe?.title ?? 'Featured meal',
+                  style: AppTypography.h2Serif(color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 16),
 
-                // Title & Quick Meta
-                Text(
-                  recipe?.title ?? 'Featured Recipe',
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                    height: 1.25,
+                RecipePhoto(imageUrl: recipe?.image),
+                const SizedBox(height: 16),
+
+                if (metaLine.isNotEmpty) ...[
+                  Text(
+                    metaLine,
+                    style: AppTypography.body(color: AppColors.textSecondary),
                   ),
-                ),
-                const SizedBox(height: 12),
+                  const SizedBox(height: 16),
+                ],
 
-                // Quick Stats Chips Row
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                    if (recipe?.readyInMinutes != null)
-                      _buildDetailBadge(
-                        Icons.timer_outlined,
-                        '${recipe!.readyInMinutes} min',
-                      ),
-                    if (recipe?.servings != null)
-                      _buildDetailBadge(
-                        Icons.people_outline,
-                        'Serves ${recipe!.servings}',
-                      ),
-                    if (recipe?.calories != null)
-                      _buildDetailBadge(
-                        Icons.local_fire_department_outlined,
-                        '${recipe!.calories} kcal',
-                      ),
-                  ],
-                ),
-
-                const SizedBox(height: 20),
-
-                // Save Meal Full-width Button (matching Figma MB14)
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _isSaving ? null : _handleToggleSave,
-                    icon: Icon(
-                      meal.isSaved ? Icons.bookmark : Icons.bookmark_border,
-                      size: 20,
-                      color: meal.isSaved ? AppColors.accent : AppColors.brand,
-                    ),
-                    label: Text(
-                      meal.isSaved ? 'Meal Saved in Profile' : 'Save Meal',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: meal.isSaved ? AppColors.textPrimary : AppColors.brand,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: BorderSide(
-                        color: meal.isSaved ? AppColors.accent : AppColors.brand,
-                        width: 1.5,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
+                if (meal.isSaved)
+                  SpoonFeedSecondaryButton(
+                    label: 'Saved meal · Tap to remove',
+                    isLoading: _isSaving,
+                    onPressed: _handleToggleSave,
+                  )
+                else
+                  SpoonFeedPrimaryButton(
+                    label: 'Save meal',
+                    isLoading: _isSaving,
+                    onPressed: _handleToggleSave,
                   ),
-                ),
+                const SizedBox(height: 16),
 
-                const SizedBox(height: 24),
+                if (recipe != null) ...[
+                  Text(
+                    'Ingredients and nutrition',
+                    style: AppTypography.h3(color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 16),
 
-                // Ingredients Panel
-                if (recipe != null) IngredientsPanel(recipe: recipe),
+                  IngredientsPanel(recipe: recipe),
+                  const SizedBox(height: 16),
 
-                const SizedBox(height: 20),
+                  NutritionPanel(recipe: recipe),
+                  const SizedBox(height: 16),
 
-                // Nutrition Panel
-                if (recipe != null) NutritionPanel(recipe: recipe),
+                  InstructionsPanel(recipe: recipe),
+                  const SizedBox(height: 16),
+                ],
 
-                const SizedBox(height: 20),
-
-                // Instructions / Steps Panel
-                if (recipe != null) InstructionsPanel(recipe: recipe),
-
-                const SizedBox(height: 24),
-
-                // Community Comments Section (Figma MB14 & MB43)
                 CommentSection(
                   comments: meal.comments,
                   onPostComment: _handlePostComment,
                   onDeleteComment: _handleDeleteComment,
                   isSubmitting: _isSubmittingComment,
                 ),
-
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
               ],
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildDetailBadge(IconData icon, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.bgSurface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.borderDefault),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: AppColors.brand),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildImageFallback() {
-    return Container(
-      color: AppColors.bgSubtle,
-      child: const Center(
-        child: Icon(Icons.restaurant_menu, size: 56, color: AppColors.textTertiary),
       ),
     );
   }

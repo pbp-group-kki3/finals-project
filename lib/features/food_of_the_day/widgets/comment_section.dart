@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
 import '../models/meal_comment.dart';
+import 'figma_buttons.dart';
 
-/// Community comments list and input section matching Figma MB14 & MB43.
+/// Community comments section matching Figma MB14.
 class CommentSection extends StatefulWidget {
   final List<MealComment> comments;
   final Future<void> Function(String text) onPostComment;
@@ -33,7 +35,7 @@ class _CommentSectionState extends State<CommentSection> {
     super.dispose();
   }
 
-  void _handleSubmit() async {
+  Future<void> _handleSubmit() async {
     final text = _controller.text.trim();
     if (text.length < 2) {
       setState(() => _inlineError = 'Comment must be at least 2 characters.');
@@ -50,229 +52,130 @@ class _CommentSectionState extends State<CommentSection> {
       _controller.clear();
       _focusNode.unfocus();
     } catch (e) {
-      setState(() => _inlineError = e.toString());
+      if (!mounted) return;
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      setState(() => _inlineError = msg);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Community comments',
+          style: AppTypography.h3(color: AppColors.textPrimary),
+        ),
+        const SizedBox(height: 16),
+
+        // Input Label matching Figma ("Your comment")
+        Text(
+          'Your comment',
+          style: AppTypography.inputLabel(color: AppColors.textPrimary),
+        ),
+        const SizedBox(height: 8),
+
+        // White input box matching Figma (h=48 min, r=12, 1.5px border #E2E5EC)
+        TextField(
+          controller: _controller,
+          focusNode: _focusNode,
+          minLines: 1,
+          maxLines: 4,
+          maxLength: 1000,
+          style: AppTypography.inputText(color: AppColors.textPrimary),
+          decoration: InputDecoration(
+            hintText: 'Share a thought about this meal',
+            hintStyle: AppTypography.inputText(color: AppColors.textTertiary),
+            filled: true,
+            fillColor: AppColors.bgSurface,
+            counterText: '',
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.borderDefault, width: 1.5),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppColors.borderBrand, width: 1.5),
+            ),
+          ),
+        ),
+        if (_inlineError != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            _inlineError!,
+            style: AppTypography.caption(color: AppColors.danger),
+          ),
+        ],
+        const SizedBox(height: 16),
+
+        // Full-width "Post comment" primary button matching Figma
+        SpoonFeedPrimaryButton(
+          label: 'Post comment',
+          onPressed: _handleSubmit,
+          isLoading: widget.isSubmitting,
+        ),
+
+        if (widget.comments.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: widget.comments.length,
+            separatorBuilder: (context, index) => const SizedBox(height: 12),
+            itemBuilder: (context, index) =>
+                _buildCommentCard(context, widget.comments[index]),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildCommentCard(BuildContext context, MealComment comment) {
+    final relative = _formatRelativeTime(comment.createdAt);
+    final meta = relative.isNotEmpty ? '${comment.username} · $relative' : comment.username;
+
     return Container(
       width: double.infinity,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.bgSurface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderDefault),
+        borderRadius: BorderRadius.circular(12),
       ),
-      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Text(
-                'Community comments',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.bgSubtle,
-                  borderRadius: BorderRadius.circular(10),
-                ),
+              Expanded(
                 child: Text(
-                  '${widget.comments.length}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
-                  ),
+                  meta,
+                  style: AppTypography.bodySmall(color: AppColors.textSecondary),
                 ),
               ),
+              if (comment.isOwner && widget.onDeleteComment != null)
+                IconButton(
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    size: 18,
+                    color: AppColors.danger,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  tooltip: 'Delete comment',
+                  onPressed: () => _confirmDelete(context, comment.id),
+                ),
             ],
           ),
-          const SizedBox(height: 16),
-
-          // Comment Input Field
-          TextField(
-            controller: _controller,
-            focusNode: _focusNode,
-            maxLines: 3,
-            minLines: 2,
-            maxLength: 1000,
-            decoration: InputDecoration(
-              hintText: 'Share your thoughts or recipe tips...',
-              hintStyle: const TextStyle(color: AppColors.textTertiary, fontSize: 14),
-              filled: true,
-              fillColor: AppColors.bgCanvas,
-              counterText: '',
-              contentPadding: const EdgeInsets.all(12),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.borderDefault),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppColors.borderBrand, width: 1.5),
-              ),
-            ),
+          const SizedBox(height: 6),
+          Text(
+            comment.text,
+            style: AppTypography.body(color: AppColors.textPrimary),
           ),
-          if (_inlineError != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              _inlineError!,
-              style: const TextStyle(fontSize: 12, color: AppColors.danger),
-            ),
-          ],
-          const SizedBox(height: 10),
-
-          // Post Button
-          Align(
-            alignment: Alignment.centerRight,
-            child: ElevatedButton.icon(
-              onPressed: widget.isSubmitting ? null : _handleSubmit,
-              icon: widget.isSubmitting
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Icon(Icons.send, size: 16),
-              label: Text(widget.isSubmitting ? 'Posting...' : 'Post comment'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.brand,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                elevation: 0,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 20),
-          const Divider(color: AppColors.borderSubtle),
-          const SizedBox(height: 12),
-
-          // Comments List
-          if (widget.comments.isNotEmpty)
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: widget.comments.length,
-              separatorBuilder: (context, index) => const Divider(
-                color: AppColors.borderSubtle,
-                height: 24,
-              ),
-              itemBuilder: (context, index) {
-                final comment = widget.comments[index];
-                return _buildCommentTile(context, comment);
-              },
-            )
-          else
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: Text(
-                  'No comments yet. Be the first to share your thoughts!',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: AppColors.textTertiary,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
-    );
-  }
-
-  Widget _buildCommentTile(BuildContext context, MealComment comment) {
-    final initial = comment.username.isNotEmpty
-        ? comment.username[0].toUpperCase()
-        : '?';
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Avatar circle
-        CircleAvatar(
-          radius: 18,
-          backgroundColor: AppColors.brandSubtle,
-          child: Text(
-            initial,
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
-              color: AppColors.brand,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-
-        // Comment content
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    comment.username,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Text(
-                        _formatRelativeTime(comment.createdAt),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                      if (comment.isOwner && widget.onDeleteComment != null) ...[
-                        const SizedBox(width: 4),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.delete_outline,
-                            size: 16,
-                            color: AppColors.danger,
-                          ),
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          tooltip: 'Delete comment',
-                          onPressed: () => _confirmDelete(context, comment.id),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                comment.text,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textPrimary,
-                  height: 1.35,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 
@@ -280,7 +183,7 @@ class _CommentSectionState extends State<CommentSection> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Delete Comment'),
+        title: const Text('Delete comment'),
         content: const Text('Are you sure you want to delete your comment?'),
         actions: [
           TextButton(
