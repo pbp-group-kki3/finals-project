@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import '../theme/app_colors.dart';
 import '../../features/main/screens/discover_page.dart';
 import '../../features/food_of_the_day/screens/food_of_the_day_page.dart';
 import '../../features/meal_plan/screens/meal_plan_page.dart';
@@ -16,22 +18,13 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
 
-  static const List<String> _titles = [
-    'Discover',
-    'Food of the Day',
-    'Meal Plan',
-    'Compare',
-    'Blog',
-    'Profile',
-  ];
-
-  static const List<Widget> _pages = [
-    DiscoverPage(),
-    FoodOfTheDayPage(),
-    MealPlanPage(),
-    ComparisonPage(),
-    BlogPage(),
-    ProfilePage(),
+  late final List<Widget> _pages = [
+    const DiscoverPage(),
+    FoodOfTheDayPage(onBrowseRecipes: () => _selectPage(2)),
+    const MealPlanPage(),
+    const ComparisonPage(),
+    const BlogPage(),
+    const ProfilePage(),
   ];
 
   void _selectPage(int index) {
@@ -41,18 +34,32 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_titles[_selectedIndex])),
+      backgroundColor: AppColors.bgCanvas,
+      appBar: AppBar(
+        toolbarHeight: 72,
+        backgroundColor: AppColors.bgFeature,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        foregroundColor: AppColors.textOnFeature,
+        title: SvgPicture.asset(
+          'assets/images/logo.svg',
+          height: 38,
+          semanticsLabel: 'SpoonFeed',
+        ),
+        centerTitle: false,
+      ),
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
-            const DrawerHeader(
-              decoration: BoxDecoration(color: Colors.green),
+            DrawerHeader(
+              decoration: const BoxDecoration(color: AppColors.bgFeature),
               child: Align(
                 alignment: Alignment.bottomLeft,
-                child: Text(
-                  'Spoonfed',
-                  style: TextStyle(color: Colors.white, fontSize: 22),
+                child: SvgPicture.asset(
+                  'assets/images/logo.svg',
+                  height: 44,
+                  semanticsLabel: 'SpoonFeed',
                 ),
               ),
             ),
@@ -72,6 +79,9 @@ class _AppShellState extends State<AppShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: _selectPage,
+        backgroundColor: AppColors.bgSurface,
+        indicatorColor: AppColors.brandSubtle,
+        elevation: 0,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.explore), label: 'Discover'),
           NavigationDestination(icon: Icon(Icons.restaurant), label: 'Daily'),
