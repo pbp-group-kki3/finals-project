@@ -65,6 +65,16 @@ flutter:
 
   assets:
     - assets/images/logo.svg
+    - lib/core/theme/fonts/Inter-OFL.txt
+    - lib/core/theme/fonts/YoungSerif-OFL.txt
+
+  fonts:
+    - family: SpoonFeed Inter
+      fonts:
+        - asset: lib/core/theme/fonts/Inter.ttf
+    - family: SpoonFeed Young Serif
+      fonts:
+        - asset: lib/core/theme/fonts/YoungSerif.ttf
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

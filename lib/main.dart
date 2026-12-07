@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
-import 'core/theme/app_colors.dart';
+import 'core/theme/app_theme.dart';
 import 'core/widgets/app_shell.dart';
 
 void main() {
@@ -18,15 +18,7 @@ class MyApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Spoonfed Mobile',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: AppColors.brand,
-            primary: AppColors.brand,
-            surface: AppColors.bgSurface,
-          ),
-          scaffoldBackgroundColor: AppColors.bgCanvas,
-          useMaterial3: true,
-        ),
+        theme: AppTheme.base,
         home: const AppShell(),
       ),
     );
