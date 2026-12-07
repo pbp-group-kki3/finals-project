@@ -1,27 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spoonfed_mobile/main.dart';
+import 'package:spoonfed_mobile/core/widgets/app_shell.dart';
+import 'package:spoonfed_mobile/core/widgets/mobile_navigation.dart';
+import 'package:spoonfed_mobile/features/main/screens/discover_page.dart';
+import 'package:spoonfed_mobile/features/food_of_the_day/screens/food_of_the_day_page.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/models/past_meal_item.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/models/saved_meal.dart';
 
 void main() {
-  testWidgets('App launches and navigates to Daily (Food of the Day)', (WidgetTester tester) async {
+  testWidgets('Shell preserves four primary and two secondary destinations', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MyApp());
+    for (final tab in PrimaryDestination.values) {
+      expect(find.bySemanticsLabel(tab.label), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel(tab.label));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<SpoonFeedFloatingNavBar>(
+              find.byType(SpoonFeedFloatingNavBar),
+            )
+            .selected,
+        tab,
+      );
+    }
+    expect(find.byType(Drawer), findsNothing);
+    expect(find.byIcon(Icons.menu), findsNothing);
+    await tester.tap(find.byIcon(PrimaryDestination.discovery.icon));
+    await tester.pumpAndSettle();
+    AppShell.openSecondary(
+      tester.element(find.byType(DiscoverPage)),
+      SecondaryDestination.comparison,
+    );
     await tester.pump();
-
-    // Verify bottom navigation destinations render
-    expect(find.text('Discover'), findsOneWidget);
-    expect(find.text('Daily'), findsOneWidget);
-    expect(find.text('Plan'), findsOneWidget);
-    expect(find.text('Compare'), findsOneWidget);
-    expect(find.text('Blog'), findsOneWidget);
-    expect(find.text('Profile'), findsOneWidget);
-
-    // Navigate to Daily tab
-    await tester.tap(find.byIcon(Icons.restaurant));
+    expect(find.text('Comparison Module'), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pump();
-
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Discover Module'), findsOneWidget);
+    AppShell.openSecondary(
+      tester.element(find.byType(DiscoverPage)),
+      SecondaryDestination.foodOfTheDay,
+    );
+    await tester.pump();
+    tester
+        .widget<FoodOfTheDayPage>(find.byType(FoodOfTheDayPage))
+        .onBrowseRecipes!();
+    await tester.pump();
+    expect(find.text('Meal Plan Module'), findsOneWidget);
   });
 
   test('MealListResponse parses today meal and enriched past_meals JSON', () {
@@ -44,7 +71,8 @@ void main() {
             {'name': 'Calories', 'display': '584.0 kcal'},
           ],
           'instructions': [],
-          'source_url': 'https://spoonacular.com/recipes/cauliflower-pasta-715497',
+          'source_url':
+              'https://spoonacular.com/recipes/cauliflower-pasta-715497',
         },
         'comments': [
           {
