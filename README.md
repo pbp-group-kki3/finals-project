@@ -233,3 +233,5 @@ All paths below are relative to the PWS base URL. `GET /api/health/` is the publ
 
 - Added `profiles/serializers.py`, `profiles/api_views.py`, and `profiles/api_urls.py`.
 - Updated `midterm_project/urls.py` to register `/api/auth/`.
+
+
