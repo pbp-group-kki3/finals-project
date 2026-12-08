@@ -87,19 +87,6 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
     );
   }
 
-  void _handleBrowseRecipes() {
-    if (widget.onBrowseRecipes != null) {
-      widget.onBrowseRecipes!();
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Open the Meal Plan tab to browse all recipes.'),
-          backgroundColor: AppColors.brand,
-        ),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Theme(
@@ -200,12 +187,6 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
                       SpoonFeedPrimaryButton(
                         label: 'View recipe',
                         onPressed: () => _navigateToRecipeDetail(meal),
-                      ),
-                      const SizedBox(height: AppSpacing.gap),
-
-                      SpoonFeedSecondaryButton(
-                        label: 'Browse recipes',
-                        onPressed: _handleBrowseRecipes,
                       ),
                       const SizedBox(height: AppSpacing.gap),
 
