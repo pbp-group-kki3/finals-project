@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_typography.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/theme/mobile_type.dart';
 import '../models/meal_comment.dart';
 import 'figma_buttons.dart';
 
-/// Community comments section matching Figma MB14.
+/// Community comments section matching Figma `Reference For Mobile` (`1147:11239–11246`).
 class CommentSection extends StatefulWidget {
   final List<MealComment> comments;
   final Future<void> Function(String text) onPostComment;
@@ -65,52 +66,58 @@ class _CommentSectionState extends State<CommentSection> {
       children: [
         Text(
           'Community comments',
-          style: AppTypography.h3(color: AppColors.textPrimary),
+          style: MobileType.section.style(AppColors.textPrimary),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.gap),
 
-        // Input Label matching Figma ("Your comment")
         Text(
           'Your comment',
-          style: AppTypography.inputLabel(color: AppColors.textPrimary),
+          style: MobileType.metadataStrong.style(AppColors.textPrimary),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.gap),
 
-        // White input box matching Figma (h=48 min, r=12, 1.5px border #E2E5EC)
         TextField(
           controller: _controller,
           focusNode: _focusNode,
           minLines: 1,
           maxLines: 4,
           maxLength: 1000,
-          style: AppTypography.inputText(color: AppColors.textPrimary),
+          style: MobileType.body.style(AppColors.textPrimary),
           decoration: InputDecoration(
             hintText: 'Share a thought about this meal',
-            hintStyle: AppTypography.inputText(color: AppColors.textTertiary),
+            hintStyle: MobileType.body.style(AppColors.textTertiary),
             filled: true,
             fillColor: AppColors.bgSurface,
             counterText: '',
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.section,
+              vertical: 14,
+            ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.borderDefault, width: 1.5),
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              borderSide: const BorderSide(
+                color: AppColors.borderDefault,
+                width: 1.5,
+              ),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.borderBrand, width: 1.5),
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              borderSide: const BorderSide(
+                color: AppColors.borderBrand,
+                width: 1.5,
+              ),
             ),
           ),
         ),
         if (_inlineError != null) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.micro),
           Text(
             _inlineError!,
-            style: AppTypography.caption(color: AppColors.danger),
+            style: MobileType.metadata.style(AppColors.danger),
           ),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.gap),
 
-        // Full-width "Post comment" primary button matching Figma
         SpoonFeedPrimaryButton(
           label: 'Post comment',
           onPressed: _handleSubmit,
@@ -118,12 +125,13 @@ class _CommentSectionState extends State<CommentSection> {
         ),
 
         if (widget.comments.isNotEmpty) ...[
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.section),
           ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: widget.comments.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 12),
+            separatorBuilder: (context, index) =>
+                const SizedBox(height: AppSpacing.gap),
             itemBuilder: (context, index) =>
                 _buildCommentCard(context, widget.comments[index]),
           ),
@@ -134,14 +142,16 @@ class _CommentSectionState extends State<CommentSection> {
 
   Widget _buildCommentCard(BuildContext context, MealComment comment) {
     final relative = _formatRelativeTime(comment.createdAt);
-    final meta = relative.isNotEmpty ? '${comment.username} · $relative' : comment.username;
+    final meta = relative.isNotEmpty
+        ? '${comment.username} · $relative'
+        : comment.username;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.section),
       decoration: BoxDecoration(
         color: AppColors.bgSurface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.control),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,13 +161,13 @@ class _CommentSectionState extends State<CommentSection> {
               Expanded(
                 child: Text(
                   meta,
-                  style: AppTypography.bodySmall(color: AppColors.textSecondary),
+                  style: MobileType.body.style(AppColors.textSecondary),
                 ),
               ),
               if (comment.isOwner && widget.onDeleteComment != null)
                 IconButton(
                   icon: const Icon(
-                    Icons.delete_outline,
+                    AppIcons.delete,
                     size: 18,
                     color: AppColors.danger,
                   ),
@@ -169,10 +179,10 @@ class _CommentSectionState extends State<CommentSection> {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.micro),
           Text(
             comment.text,
-            style: AppTypography.body(color: AppColors.textPrimary),
+            style: MobileType.body.style(AppColors.textPrimary),
           ),
         ],
       ),

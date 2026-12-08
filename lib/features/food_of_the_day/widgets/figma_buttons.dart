@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_typography.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/mobile_controls.dart';
 
-/// Full-width primary green button matching Figma (#447241, h=48, r=12).
+/// Full-width primary green button inheriting [AppTheme.mobile] tokens.
 class SpoonFeedPrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -20,19 +22,8 @@ class SpoonFeedPrimaryButton extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       height: 48,
-      child: ElevatedButton(
+      child: FilledButton(
         onPressed: isLoading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.brand,
-          disabledBackgroundColor: AppColors.brand.withValues(alpha: 0.65),
-          foregroundColor: AppColors.textOnBrand,
-          elevation: 0,
-          shadowColor: Colors.transparent,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
         child: isLoading
             ? const SizedBox(
                 width: 18,
@@ -44,14 +35,14 @@ class SpoonFeedPrimaryButton extends StatelessWidget {
               )
             : Text(
                 label,
-                style: AppTypography.label(color: AppColors.textOnBrand),
+                style: MobileType.control.style(AppColors.textOnBrand),
               ),
       ),
     );
   }
 }
 
-/// Full-width secondary subtle button matching Figma (#EEF0F4 + 1.5px border, h=48, r=12).
+/// Full-width secondary subtle button inheriting [AppTheme.mobile] tokens.
 class SpoonFeedSecondaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -71,19 +62,6 @@ class SpoonFeedSecondaryButton extends StatelessWidget {
       height: 48,
       child: OutlinedButton(
         onPressed: isLoading ? null : onPressed,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: AppColors.bgSubtle,
-          foregroundColor: AppColors.textPrimary,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          side: const BorderSide(
-            color: AppColors.borderDefault,
-            width: 1.5,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
         child: isLoading
             ? const SizedBox(
                 width: 18,
@@ -95,14 +73,14 @@ class SpoonFeedSecondaryButton extends StatelessWidget {
               )
             : Text(
                 label,
-                style: AppTypography.label(color: AppColors.textPrimary),
+                style: MobileType.control.style(AppColors.textPrimary),
               ),
       ),
     );
   }
 }
 
-/// Card list item matching Figma `Mobile / List item` (white bg, r=12, p=16, chevron).
+/// Card list item matching Figma `Reference For Mobile` (`1147:11189` / `1147:13245`).
 class MobileListItem extends StatelessWidget {
   final String title;
   final String detail;
@@ -119,12 +97,12 @@ class MobileListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.bgSurface,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.control),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.section),
           child: Row(
             children: [
               Expanded(
@@ -133,20 +111,20 @@ class MobileListItem extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: AppTypography.title(color: AppColors.textPrimary),
+                      style: MobileType.control.style(AppColors.textPrimary),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.gap),
                     Text(
                       detail,
-                      style: AppTypography.bodySmall(color: AppColors.textSecondary),
+                      style: MobileType.body.style(AppColors.textSecondary),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppSpacing.section),
               const Icon(
-                Icons.chevron_right,
-                size: 20,
+                AppIcons.chevron,
+                size: AppDimensions.icon,
                 color: AppColors.textSecondary,
               ),
             ],
@@ -157,21 +135,23 @@ class MobileListItem extends StatelessWidget {
   }
 }
 
-/// Recipe photograph container matching Figma (h=184, r=16, BoxFit.cover).
+/// Recipe photograph container matching Figma `Reference For Mobile` (`h=184`, `r=12`).
 class RecipePhoto extends StatelessWidget {
   final String? imageUrl;
+  final String label;
   final double height;
 
   const RecipePhoto({
     super.key,
     this.imageUrl,
+    this.label = 'No image available',
     this.height = 184,
   });
 
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.control),
       child: SizedBox(
         width: double.infinity,
         height: height,
@@ -179,22 +159,10 @@ class RecipePhoto extends StatelessWidget {
             ? Image.network(
                 imageUrl!,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => _fallback(),
+                errorBuilder: (context, error, stackTrace) =>
+                    SpoonFeedImagePlaceholder(label: label),
               )
-            : _fallback(),
-      ),
-    );
-  }
-
-  Widget _fallback() {
-    return Container(
-      color: AppColors.bgSubtle,
-      child: const Center(
-        child: Icon(
-          Icons.restaurant_menu,
-          size: 48,
-          color: AppColors.textTertiary,
-        ),
+            : SpoonFeedImagePlaceholder(label: label),
       ),
     );
   }

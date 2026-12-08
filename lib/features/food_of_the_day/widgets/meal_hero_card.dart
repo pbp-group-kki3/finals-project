@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_typography.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/theme/mobile_type.dart';
 import '../models/meal_of_the_day.dart';
 
-/// Dark green featured meal info block matching Figma MB13 (`SUNDAY, 25 OCTOBER → MB14`).
+/// Dark green featured meal card matching Figma `Reference For Mobile` (`1147:11177`).
 class MealFeatureCard extends StatelessWidget {
   final MealOfTheDay meal;
   final VoidCallback onTap;
@@ -22,30 +23,35 @@ class MealFeatureCard extends StatelessWidget {
 
     return Material(
       color: AppColors.bgFeature,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.control),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.margin,
+            vertical: 10,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 formattedDate,
-                style: AppTypography.overline(color: AppColors.textFeatureAccent),
+                style: MobileType.eyebrow.style(AppColors.textFeatureAccent),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.gap),
               Text(
                 recipe?.title ?? 'Featured meal',
-                style: AppTypography.h2Serif(color: AppColors.textOnFeature),
+                style: MobileType.editorialHeading.style(
+                  AppColors.textOnFeature,
+                ),
               ),
               if (subtitle.isNotEmpty) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.gap),
                 Text(
                   subtitle,
-                  style: AppTypography.bodySmall(color: AppColors.textOnFeatureMuted),
+                  style: MobileType.body.style(AppColors.textOnFeatureMuted),
                 ),
               ],
             ],
@@ -58,7 +64,8 @@ class MealFeatureCard extends StatelessWidget {
   String _buildSubtitle() {
     final recipe = meal.recipe;
     if (recipe == null) {
-      return meal.errorMessage ?? 'Tap to view meal details and community comments.';
+      return meal.errorMessage ??
+          'Tap to view meal details and community comments.';
     }
     final parts = <String>[];
     if (recipe.readyInMinutes != null) {
