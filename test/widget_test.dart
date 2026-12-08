@@ -44,7 +44,7 @@ void main() {
     expect(find.text('Comparison Module'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pump();
-    expect(find.text('Discover Module'), findsOneWidget);
+    expect(find.text('Discover products'), findsOneWidget);
     AppShell.openSecondary(
       tester.element(find.byType(DiscoverPage)),
       SecondaryDestination.foodOfTheDay,
