@@ -52,7 +52,10 @@ class ProductCard extends StatelessWidget {
                   right: 7,
                   child: SpoonFeedCollectionButton.favorite(
                     selected: product.isFavorite,
-                    label: favoriteLabel(product.displayName, product.isFavorite),
+                    label: favoriteLabel(
+                      product.displayName,
+                      product.isFavorite,
+                    ),
                     onPressed: onFavorite,
                   ),
                 ),
@@ -108,13 +111,7 @@ class ProductCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Expanded(
-                  child: _FooterButton(
-                    label: 'Details',
-                    onTap: onDetails,
-                    filled: true,
-                  ),
-                ),
+                Expanded(child: ProductDetailsButton(onPressed: onDetails)),
               ],
             ),
           ),
@@ -122,6 +119,15 @@ class ProductCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class ProductDetailsButton extends StatelessWidget {
+  const ProductDetailsButton({super.key, required this.onPressed});
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) =>
+      _FooterButton(label: 'Details', onTap: onPressed, filled: true);
 }
 
 class _FooterButton extends StatelessWidget {
@@ -133,7 +139,7 @@ class _FooterButton extends StatelessWidget {
   });
 
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool filled, selected;
 
   @override
@@ -143,6 +149,8 @@ class _FooterButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
+      enabled: onTap != null,
+      onTap: onTap,
       excludeSemantics: true,
       child: SizedBox(
         // The pill is 36 high; the 44 tap area comes from the padding.
@@ -150,7 +158,9 @@ class _FooterButton extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Material(
-            color: filled
+            color: onTap == null
+                ? AppColors.textMuted
+                : filled
                 ? AppColors.brand
                 : (selected ? AppColors.brandSubtle : AppColors.bgSurface),
             shape: RoundedRectangleBorder(

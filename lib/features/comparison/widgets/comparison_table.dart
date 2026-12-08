@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import '../../main/widgets/product_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
@@ -272,31 +273,35 @@ class _ProductCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.standard,
-                    backgroundColor: AppColors.brandSubtle,
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                  ),
+                child: ProductDetailsButton(
                   onPressed: onDetails == null
                       ? null
                       : () => onDetails!(product),
-                  child: const Text('Details'),
                 ),
               ),
               if (onRemove != null) ...[
                 const SizedBox(width: 6),
-                IconButton.filledTonal(
-                  tooltip: 'Remove ${product.name}',
-                  style: IconButton.styleFrom(
-                    fixedSize: const Size.square(44),
-                    backgroundColor: AppColors.bgSubtle,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.cell),
-                    ),
+                SizedBox.square(
+                  dimension: AppDimensions.touch,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: AppColors.bgSubtle,
+                            borderRadius: BorderRadius.circular(AppRadius.cell),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove ${product.name}',
+                        onPressed: () => onRemove!(product),
+                        icon: const Icon(AppIcons.delete, size: 20),
+                      ),
+                    ],
                   ),
-                  onPressed: () => onRemove!(product),
-                  icon: const Icon(AppIcons.delete, size: 20),
                 ),
               ],
             ],
