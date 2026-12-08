@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
+import '../../../core/responsive/responsive_layout.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_typography.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/mobile_layouts.dart';
 import '../models/recipe_detail.dart';
 import '../models/saved_meal.dart';
 import '../services/food_of_the_day_service.dart';
-import '../widgets/spoonfeed_header.dart';
 import '../widgets/figma_buttons.dart';
 import '../widgets/ingredients_panel.dart';
 import '../widgets/nutrition_panel.dart';
 import '../widgets/instructions_panel.dart';
+import '../widgets/remove_meal_sheet.dart';
 
-/// Saved meal snapshot view matching Figma MB48 (`MB48 — Saved meal`).
+/// Saved meal snapshot view matching Figma `Reference For Mobile` (`1147:12239 — Saved meal`).
 class SavedMealPage extends StatefulWidget {
   final SavedMeal savedMeal;
 
@@ -28,12 +32,20 @@ class SavedMealPage extends StatefulWidget {
 class _SavedMealPageState extends State<SavedMealPage> {
   bool _isRemoving = false;
 
+  Future<void> _confirmAndRemove() async {
+    final confirmed = await showRemoveSavedMealSheet(context);
+    if (confirmed != true || !mounted) return;
+    await _handleRemove();
+  }
+
   Future<void> _handleRemove() async {
     final mealId = widget.savedMeal.mealId;
     if (mealId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Cannot remove an archived snapshot without a linked meal.'),
+          content: Text(
+            'Cannot remove an archived snapshot without a linked meal.',
+          ),
           backgroundColor: AppColors.danger,
         ),
       );
@@ -74,69 +86,66 @@ class _SavedMealPageState extends State<SavedMealPage> {
           title: widget.savedMeal.recipeTitle,
         );
 
-    final readyText = snapshot.readyInMinutes != null ? '${snapshot.readyInMinutes} min' : '—';
+    final readyText = snapshot.readyInMinutes != null
+        ? '${snapshot.readyInMinutes} min'
+        : '—';
     final servesText = snapshot.servings != null ? '${snapshot.servings}' : '—';
-    final caloriesText = snapshot.calories != null ? '${snapshot.calories} kcal' : '—';
+    final caloriesText = snapshot.calories != null
+        ? '${snapshot.calories} kcal'
+        : '—';
     final healthText = snapshot.healthScore != null
         ? '${snapshot.healthScore!.round()} / 100'
         : '—';
 
-    return Scaffold(
-      backgroundColor: AppColors.bgCanvas,
-      appBar: const SpoonFeedHeader(),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Text(
-            widget.savedMeal.recipeTitle,
-            style: AppTypography.h2Serif(color: AppColors.textPrimary),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'SAVED MEAL',
-            style: AppTypography.overline(color: AppColors.textBrand),
-          ),
-          const SizedBox(height: 16),
-          RecipePhoto(imageUrl: snapshot.image),
-          const SizedBox(height: 16),
+    return Theme(
+      data: AppTheme.mobile,
+      child: SpoonFeedSecondaryLayout(
+        title: widget.savedMeal.recipeTitle,
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 32),
+          children: [
+            Text(
+              'SAVED MEAL',
+              style: MobileType.eyebrow.style(AppColors.textBrand),
+            ),
+            const SizedBox(height: AppSpacing.gap),
+            RecipePhoto(
+              imageUrl: snapshot.image,
+              label: widget.savedMeal.recipeTitle,
+            ),
+            const SizedBox(height: AppSpacing.gap),
 
-          // Quick facts 2x2 grid matching Figma MB48 (`Quick facts`)
-          Row(
-            children: [
-              Expanded(child: _QuickFactTile(label: 'Ready in', value: readyText)),
-              const SizedBox(width: 12),
-              Expanded(child: _QuickFactTile(label: 'Serves', value: servesText)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _QuickFactTile(label: 'Calories', value: caloriesText)),
-              const SizedBox(width: 12),
-              Expanded(child: _QuickFactTile(label: 'Health score', value: healthText)),
-            ],
-          ),
-          const SizedBox(height: 16),
+            ResponsiveGrid(
+              minItemWidth: 144,
+              spacing: AppSpacing.inset,
+              children: [
+                _QuickFactTile(label: 'Ready in', value: readyText),
+                _QuickFactTile(label: 'Serves', value: servesText),
+                _QuickFactTile(label: 'Calories', value: caloriesText),
+                _QuickFactTile(label: 'Health score', value: healthText),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.gap),
 
-          IngredientsPanel(recipe: snapshot),
-          const SizedBox(height: 16),
-          NutritionPanel(recipe: snapshot),
-          const SizedBox(height: 16),
-          InstructionsPanel(recipe: snapshot),
-          const SizedBox(height: 16),
+            IngredientsPanel(recipe: snapshot),
+            const SizedBox(height: AppSpacing.gap),
+            NutritionPanel(recipe: snapshot),
+            const SizedBox(height: AppSpacing.gap),
+            InstructionsPanel(recipe: snapshot),
+            const SizedBox(height: AppSpacing.gap),
 
-          SpoonFeedSecondaryButton(
-            label: 'Back to saved',
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          const SizedBox(height: 16),
-          SpoonFeedSecondaryButton(
-            label: 'Remove from saved',
-            isLoading: _isRemoving,
-            onPressed: _handleRemove,
-          ),
-          const SizedBox(height: 24),
-        ],
+            SpoonFeedSecondaryButton(
+              label: 'Back to saved',
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            const SizedBox(height: AppSpacing.gap),
+            SpoonFeedSecondaryButton(
+              label: 'Remove from saved',
+              isLoading: _isRemoving,
+              onPressed: _confirmAndRemove,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -154,22 +163,22 @@ class _QuickFactTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.section),
       decoration: BoxDecoration(
         color: AppColors.bgCanvas,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.control),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: AppTypography.caption(color: AppColors.textMuted),
+            style: MobileType.metadata.style(AppColors.textMuted),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.micro),
           Text(
             value,
-            style: AppTypography.h3(color: AppColors.textPrimary),
+            style: MobileType.section.style(AppColors.textPrimary),
           ),
         ],
       ),

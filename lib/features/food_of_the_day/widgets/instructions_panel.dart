@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_typography.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/theme/mobile_type.dart';
 import '../models/recipe_detail.dart';
 
-/// Instructions / Steps panel matching Figma MB14 & MB48.
+/// Steps panel matching Figma `Reference For Mobile` (`1147:11235` / `1147:12286`).
 class InstructionsPanel extends StatelessWidget {
   final RecipeDetail recipe;
 
@@ -31,7 +32,7 @@ class InstructionsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.bgCanvas,
         borderRadius: BorderRadius.circular(14),
@@ -41,30 +42,30 @@ class InstructionsPanel extends StatelessWidget {
         children: [
           Text(
             'Steps',
-            style: AppTypography.title(color: AppColors.textPrimary),
+            style: MobileType.control.style(AppColors.textPrimary),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.gap),
           if (recipe.instructions.isNotEmpty)
             ...List.generate(recipe.instructions.length, (index) {
               return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: AppSpacing.gap),
                 child: Text(
                   '${index + 1}.  ${recipe.instructions[index]}',
-                  style: AppTypography.bodySmall(color: AppColors.textMuted),
+                  style: MobileType.body.style(AppColors.textMuted),
                 ),
               );
             })
           else ...[
             Text(
               'This recipe has no step-by-step instructions on Spoonacular.',
-              style: AppTypography.bodySmall(color: AppColors.textMuted),
+              style: MobileType.body.style(AppColors.textMuted),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.gap),
             InkWell(
               onTap: () => _openSourceUrl(context),
               child: Text(
                 'Read the steps on the original recipe  →',
-                style: AppTypography.label(color: AppColors.textBrand),
+                style: MobileType.control.style(AppColors.textBrand),
               ),
             ),
           ],
