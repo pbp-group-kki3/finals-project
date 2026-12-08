@@ -65,6 +65,7 @@ flutter:
 
   assets:
     - assets/images/logo.svg
+    - assets/icons/discover/
     - lib/core/theme/fonts/Inter-OFL.txt
     - lib/core/theme/fonts/YoungSerif-OFL.txt
 
