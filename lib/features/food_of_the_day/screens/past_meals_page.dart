@@ -8,10 +8,11 @@ import '../../../core/theme/mobile_type.dart';
 import '../../../core/widgets/mobile_layouts.dart';
 import '../models/past_meal_item.dart';
 import '../services/food_of_the_day_service.dart';
+import '../widgets/empty_state_card.dart';
 import '../widgets/figma_buttons.dart';
 import 'recipe_detail_page.dart';
 
-/// Archive screen matching Figma `Reference For Mobile` (`1147:13239 — Past meals`).
+/// Archive screen matching Figma `03 — Food of the Day` (`1147:13239` & `1421:33801`).
 class PastMealsPage extends StatefulWidget {
   final List<PastMealItem>? initialPastMeals;
 
@@ -100,11 +101,6 @@ class _PastMealsPageState extends State<PastMealsPage> {
                       });
                     },
                   ),
-                  const SizedBox(height: AppSpacing.gap),
-                  SpoonFeedSecondaryButton(
-                    label: 'Back to today',
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
                 ],
               );
             }
@@ -113,13 +109,13 @@ class _PastMealsPageState extends State<PastMealsPage> {
             return ListView(
               padding: const EdgeInsets.only(bottom: 32),
               children: [
-                if (meals.isEmpty) ...[
-                  Text(
-                    'No past meals in the archive yet.',
-                    style: MobileType.body.style(AppColors.textSecondary),
-                  ),
-                  const SizedBox(height: AppSpacing.gap),
-                ] else ...[
+                if (meals.isEmpty)
+                  const EmptyStateCard(
+                    title: 'No past meals yet',
+                    message:
+                        'Featured meals will appear here as they become available.',
+                  )
+                else
                   ...meals.map((meal) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.gap),
@@ -137,11 +133,6 @@ class _PastMealsPageState extends State<PastMealsPage> {
                       ),
                     );
                   }),
-                ],
-                SpoonFeedSecondaryButton(
-                  label: 'Back to today',
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
               ],
             );
           },

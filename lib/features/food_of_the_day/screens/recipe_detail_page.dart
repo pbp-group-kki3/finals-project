@@ -1,21 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
+import '../../../core/responsive/responsive_layout.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
-import '../../../core/widgets/mobile_layouts.dart';
+import '../../../core/widgets/mobile_controls.dart';
 import '../models/meal_of_the_day.dart';
 import '../services/food_of_the_day_service.dart';
+import '../widgets/comment_section.dart';
 import '../widgets/figma_buttons.dart';
-import '../widgets/nutrition_panel.dart';
 import '../widgets/ingredients_panel.dart';
 import '../widgets/instructions_panel.dart';
-import '../widgets/comment_section.dart';
-import 'comment_posted_page.dart';
+import '../widgets/meal_favorite_button.dart';
+import '../widgets/nutrition_panel.dart';
 
-/// Recipe detail and community discussion screen matching Figma `Reference For Mobile` (`1147:11196`).
+/// Recipe detail & inline discussion matching Figma `03 — Food of the Day` (`1147:11196`).
 class RecipeDetailPage extends StatefulWidget {
   final int mealId;
   final MealOfTheDay? initialMeal;
@@ -113,13 +114,11 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
         final updated = List.of(_currentMeal!.comments)..insert(0, newComment);
         _currentMeal = _currentMeal!.copyWith(comments: updated);
       });
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => CommentPostedPage(
-            recipeTitle: _currentMeal!.recipe?.title ?? 'Featured meal',
-            comment: newComment,
-          ),
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Comment posted!'),
+          backgroundColor: AppColors.brand,
+          duration: Duration(seconds: 2),
         ),
       );
     } else {
@@ -180,102 +179,152 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   Widget build(BuildContext context) {
     return Theme(
       data: AppTheme.mobile,
-      child: SpoonFeedSecondaryLayout(
-        title: _currentMeal?.recipe?.title ?? 'Featured meal',
-        child: FutureBuilder<MealOfTheDay>(
-          future: _mealFuture,
-          initialData: widget.initialMeal,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting &&
-                _currentMeal == null) {
-              return const Center(
-                child: CircularProgressIndicator(color: AppColors.brand),
-              );
-            }
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final gutter = AppBreakpoint.fromWidth(box.maxWidth).gutter;
+          final title = _currentMeal?.recipe?.title ?? 'Featured meal';
 
-            if (snapshot.hasError && _currentMeal == null) {
-              return ListView(
-                padding: const EdgeInsets.only(bottom: 32),
-                children: [
-                  Text(
-                    '${snapshot.error}'.replaceFirst('Exception: ', ''),
-                    style: MobileType.body.style(AppColors.textSecondary),
-                  ),
-                  const SizedBox(height: AppSpacing.gap),
-                  SpoonFeedPrimaryButton(
-                    label: 'Retry',
-                    onPressed: _loadMeal,
-                  ),
-                ],
-              );
-            }
-
-            final meal = _currentMeal ?? snapshot.data!;
-            final recipe = meal.recipe;
-            final metaLine = _buildMetaLine(meal);
-
-            return RefreshIndicator(
-              color: AppColors.brand,
-              onRefresh: () async => _loadMeal(),
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 32),
-                children: [
-                  RecipePhoto(
-                    imageUrl: recipe?.image,
-                    label: recipe?.title ?? 'Featured meal',
-                  ),
-                  const SizedBox(height: AppSpacing.gap),
-
-                  if (metaLine.isNotEmpty) ...[
-                    Text(
-                      metaLine,
-                      style: MobileType.body.style(AppColors.textSecondary),
+          return Scaffold(
+            backgroundColor: AppColors.bgCanvas,
+            body: SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(gutter, AppSpacing.backTop, gutter, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: SpoonFeedBack(),
                     ),
-                    const SizedBox(height: AppSpacing.gap),
+                    const SizedBox(height: AppSpacing.inset),
+                    Expanded(
+                      child: FutureBuilder<MealOfTheDay>(
+                        future: _mealFuture,
+                        initialData: widget.initialMeal,
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState ==
+                                  ConnectionState.waiting &&
+                              _currentMeal == null) {
+                            return const Center(
+                              child: CircularProgressIndicator(
+                                color: AppColors.brand,
+                              ),
+                            );
+                          }
+
+                          if (snapshot.hasError && _currentMeal == null) {
+                            return ListView(
+                              padding: const EdgeInsets.only(bottom: 32),
+                              children: [
+                                Text(
+                                  title,
+                                  style: MobileType.page.style(
+                                    AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.gap),
+                                Text(
+                                  '${snapshot.error}'.replaceFirst(
+                                    'Exception: ',
+                                    '',
+                                  ),
+                                  style: MobileType.body.style(
+                                    AppColors.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.gap),
+                                SpoonFeedPrimaryButton(
+                                  label: 'Retry',
+                                  onPressed: _loadMeal,
+                                ),
+                              ],
+                            );
+                          }
+
+                          final meal = _currentMeal ?? snapshot.data!;
+                          final recipe = meal.recipe;
+                          final metaLine = _buildMetaLine(meal);
+
+                          return RefreshIndicator(
+                            color: AppColors.brand,
+                            onRefresh: () async => _loadMeal(),
+                            child: ListView(
+                              padding: const EdgeInsets.only(bottom: 32),
+                              children: [
+                                // Page title row (`1412:20815`): Title + circular heart
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        recipe?.title ?? 'Featured meal',
+                                        style: MobileType.page.style(
+                                          AppColors.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.gap),
+                                    MealFavoriteButton(
+                                      isSaved: meal.isSaved,
+                                      isLoading: _isSaving,
+                                      onPressed: _handleToggleSave,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: AppSpacing.gap),
+
+                                RecipePhoto(
+                                  imageUrl: recipe?.image,
+                                  label: recipe?.title ?? 'Featured meal',
+                                ),
+                                const SizedBox(height: AppSpacing.gap),
+
+                                if (metaLine.isNotEmpty) ...[
+                                  Text(
+                                    metaLine,
+                                    style: MobileType.body.style(
+                                      AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.gap),
+                                ],
+
+                                if (recipe != null) ...[
+                                  Text(
+                                    'Ingredients and nutrition',
+                                    style: MobileType.section.style(
+                                      AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.gap),
+
+                                  IngredientsPanel(recipe: recipe),
+                                  const SizedBox(height: AppSpacing.gap),
+
+                                  NutritionPanel(recipe: recipe),
+                                  const SizedBox(height: AppSpacing.gap),
+
+                                  InstructionsPanel(recipe: recipe),
+                                  const SizedBox(height: AppSpacing.gap),
+                                ],
+
+                                CommentSection(
+                                  comments: meal.comments,
+                                  onPostComment: _handlePostComment,
+                                  onDeleteComment: _handleDeleteComment,
+                                  isSubmitting: _isSubmittingComment,
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                   ],
-
-                  if (meal.isSaved)
-                    SpoonFeedSecondaryButton(
-                      label: 'Saved meal · Tap to remove',
-                      isLoading: _isSaving,
-                      onPressed: _handleToggleSave,
-                    )
-                  else
-                    SpoonFeedPrimaryButton(
-                      label: 'Save meal',
-                      isLoading: _isSaving,
-                      onPressed: _handleToggleSave,
-                    ),
-                  const SizedBox(height: AppSpacing.gap),
-
-                  if (recipe != null) ...[
-                    Text(
-                      'Ingredients and nutrition',
-                      style: MobileType.section.style(AppColors.textPrimary),
-                    ),
-                    const SizedBox(height: AppSpacing.gap),
-
-                    IngredientsPanel(recipe: recipe),
-                    const SizedBox(height: AppSpacing.gap),
-
-                    NutritionPanel(recipe: recipe),
-                    const SizedBox(height: AppSpacing.gap),
-
-                    InstructionsPanel(recipe: recipe),
-                    const SizedBox(height: AppSpacing.gap),
-                  ],
-
-                  CommentSection(
-                    comments: meal.comments,
-                    onPostComment: _handlePostComment,
-                    onDeleteComment: _handleDeleteComment,
-                    isSubmitting: _isSubmittingComment,
-                  ),
-                ],
+                ),
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }

@@ -6,17 +6,18 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
-import '../../../core/widgets/mobile_layouts.dart';
+import '../../../core/widgets/mobile_controls.dart';
 import '../models/recipe_detail.dart';
 import '../models/saved_meal.dart';
 import '../services/food_of_the_day_service.dart';
 import '../widgets/figma_buttons.dart';
 import '../widgets/ingredients_panel.dart';
-import '../widgets/nutrition_panel.dart';
 import '../widgets/instructions_panel.dart';
+import '../widgets/meal_favorite_button.dart';
+import '../widgets/nutrition_panel.dart';
 import '../widgets/remove_meal_sheet.dart';
 
-/// Saved meal snapshot view matching Figma `Reference For Mobile` (`1147:12239 — Saved meal`).
+/// Saved meal view matching Figma `03 — Food of the Day` (`1147:12239 — Saved meal`).
 class SavedMealPage extends StatefulWidget {
   final SavedMeal savedMeal;
 
@@ -78,6 +79,20 @@ class _SavedMealPageState extends State<SavedMealPage> {
     }
   }
 
+  String _buildMetaLine(RecipeDetail snapshot) {
+    final parts = <String>[];
+    if (snapshot.readyInMinutes != null) {
+      parts.add('${snapshot.readyInMinutes} min');
+    }
+    if (snapshot.servings != null) {
+      parts.add('Serves ${snapshot.servings}');
+    }
+    if (snapshot.calories != null) {
+      parts.add('${snapshot.calories} kcal per serving');
+    }
+    return parts.join('  ·  ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final snapshot = widget.savedMeal.snapshot ??
@@ -85,97 +100,96 @@ class _SavedMealPageState extends State<SavedMealPage> {
           id: widget.savedMeal.recipeId,
           title: widget.savedMeal.recipeTitle,
         );
-
-    final readyText = snapshot.readyInMinutes != null
-        ? '${snapshot.readyInMinutes} min'
-        : '—';
-    final servesText = snapshot.servings != null ? '${snapshot.servings}' : '—';
-    final caloriesText = snapshot.calories != null
-        ? '${snapshot.calories} kcal'
-        : '—';
-    final healthText = snapshot.healthScore != null
-        ? '${snapshot.healthScore!.round()} / 100'
-        : '—';
+    final metaLine = _buildMetaLine(snapshot);
 
     return Theme(
       data: AppTheme.mobile,
-      child: SpoonFeedSecondaryLayout(
-        title: widget.savedMeal.recipeTitle,
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 32),
-          children: [
-            Text(
-              'SAVED MEAL',
-              style: MobileType.eyebrow.style(AppColors.textBrand),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final gutter = AppBreakpoint.fromWidth(box.maxWidth).gutter;
+          return Scaffold(
+            backgroundColor: AppColors.bgCanvas,
+            body: SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(gutter, AppSpacing.backTop, gutter, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: SpoonFeedBack(),
+                    ),
+                    const SizedBox(height: AppSpacing.inset),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.only(bottom: 32),
+                        children: [
+                          // Page title row (`1412:20853`): Title + filled green heart
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  widget.savedMeal.recipeTitle,
+                                  style: MobileType.page.style(
+                                    AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.gap),
+                              MealFavoriteButton(
+                                isSaved: true,
+                                isLoading: _isRemoving,
+                                onPressed: _confirmAndRemove,
+                                tooltip: 'Remove from saved',
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.gap),
+
+                          Text(
+                            'SAVED MEAL',
+                            style: MobileType.eyebrow.style(AppColors.textBrand),
+                          ),
+                          const SizedBox(height: AppSpacing.gap),
+
+                          RecipePhoto(
+                            imageUrl: snapshot.image,
+                            label: widget.savedMeal.recipeTitle,
+                          ),
+                          const SizedBox(height: AppSpacing.gap),
+
+                          if (metaLine.isNotEmpty) ...[
+                            Text(
+                              metaLine,
+                              style: MobileType.body.style(
+                                AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.gap),
+                          ],
+
+                          Text(
+                            'Ingredients and nutrition',
+                            style: MobileType.section.style(
+                              AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.gap),
+
+                          IngredientsPanel(recipe: snapshot),
+                          const SizedBox(height: AppSpacing.gap),
+                          NutritionPanel(recipe: snapshot),
+                          const SizedBox(height: AppSpacing.gap),
+                          InstructionsPanel(recipe: snapshot),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(height: AppSpacing.gap),
-            RecipePhoto(
-              imageUrl: snapshot.image,
-              label: widget.savedMeal.recipeTitle,
-            ),
-            const SizedBox(height: AppSpacing.gap),
-
-            ResponsiveGrid(
-              minItemWidth: 144,
-              spacing: AppSpacing.inset,
-              children: [
-                _QuickFactTile(label: 'Ready in', value: readyText),
-                _QuickFactTile(label: 'Serves', value: servesText),
-                _QuickFactTile(label: 'Calories', value: caloriesText),
-                _QuickFactTile(label: 'Health score', value: healthText),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.gap),
-
-            IngredientsPanel(recipe: snapshot),
-            const SizedBox(height: AppSpacing.gap),
-            NutritionPanel(recipe: snapshot),
-            const SizedBox(height: AppSpacing.gap),
-            InstructionsPanel(recipe: snapshot),
-            const SizedBox(height: AppSpacing.gap),
-
-            SpoonFeedSecondaryButton(
-              label: 'Remove from saved',
-              isLoading: _isRemoving,
-              onPressed: _confirmAndRemove,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickFactTile extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _QuickFactTile({
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.section),
-      decoration: BoxDecoration(
-        color: AppColors.bgCanvas,
-        borderRadius: BorderRadius.circular(AppRadius.control),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: MobileType.metadata.style(AppColors.textMuted),
-          ),
-          const SizedBox(height: AppSpacing.micro),
-          Text(
-            value,
-            style: MobileType.section.style(AppColors.textPrimary),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
