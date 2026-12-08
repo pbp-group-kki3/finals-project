@@ -5,6 +5,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/mobile_actions.dart';
+import '../../../core/widgets/mobile_feedback.dart';
 import '../../../core/widgets/mobile_layouts.dart';
 import '../models/saved_meal.dart';
 import '../services/food_of_the_day_service.dart';
@@ -70,11 +72,6 @@ class _SavedMealsListPageState extends State<SavedMealsListPage> {
                     label: 'Retry',
                     onPressed: _loadSaved,
                   ),
-                  const SizedBox(height: AppSpacing.gap),
-                  SpoonFeedSecondaryButton(
-                    label: 'Back to today',
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
                 ],
               );
             }
@@ -84,35 +81,13 @@ class _SavedMealsListPageState extends State<SavedMealsListPage> {
               return ListView(
                 padding: const EdgeInsets.only(bottom: 32),
                 children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 24,
+                  SpoonFeedEmptyState(
+                    heading: 'No saved meals',
+                    description: 'Your saved meals will appear here.',
+                    primary: MobileAction(
+                      'Back to categories',
+                      () => Navigator.of(context).pop(),
                     ),
-                    decoration: BoxDecoration(
-                      color: AppColors.bgSurface,
-                      borderRadius: BorderRadius.circular(AppRadius.card),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'No saved meals',
-                          style: MobileType.section.style(AppColors.textPrimary),
-                        ),
-                        const SizedBox(height: AppSpacing.gap),
-                        Text(
-                          'Your saved meals will appear here.',
-                          style: MobileType.body.style(AppColors.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.gap),
-                  SpoonFeedPrimaryButton(
-                    label: 'Back to categories',
-                    onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               );
@@ -155,10 +130,6 @@ class _SavedMealsListPageState extends State<SavedMealsListPage> {
                     ),
                   );
                 }),
-                SpoonFeedSecondaryButton(
-                  label: 'Back to today',
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
               ],
             );
           },
