@@ -19,6 +19,12 @@ class AppShell extends StatefulWidget {
     SecondaryDestination destination,
   ) => context.findAncestorStateOfType<_AppShellState>()!._open(destination);
 
+  /// Switch to a primary tab from a widget inside the shared shell.
+  static void selectPrimary(
+    BuildContext context,
+    PrimaryDestination destination,
+  ) => context.findAncestorStateOfType<_AppShellState>()!._select(destination);
+
   @override
   State<AppShell> createState() => _AppShellState();
 }
