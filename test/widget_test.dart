@@ -1,12 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-<<<<<<< HEAD
-import 'package:google_fonts/google_fonts.dart';
-
-=======
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
->>>>>>> 9ff07f3da53f02e969dfce61142f8063a69fd407
 import 'package:spoonfed_mobile/main.dart';
 import 'package:spoonfed_mobile/core/widgets/app_shell.dart';
 import 'package:spoonfed_mobile/core/widgets/mobile_navigation.dart';
@@ -20,18 +15,6 @@ import 'package:spoonfed_mobile/features/food_of_the_day/screens/food_of_the_day
 import 'package:spoonfed_mobile/features/food_of_the_day/screens/saved_meal_page.dart';
 
 void main() {
-<<<<<<< HEAD
-  setUpAll(() {
-    GoogleFonts.config.allowRuntimeFetching = false;
-  });
-
-  testWidgets('AppShell renders SpoonFeed navigation tabs', (tester) async {
-    await tester.pumpWidget(const MyApp());
-
-    expect(find.text('Discover Module'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.text('Profile'), findsOneWidget);
-=======
   testWidgets('Shell preserves four primary and two secondary destinations', (
     tester,
   ) async {
@@ -230,6 +213,5 @@ void main() {
     expect(saved.recipeTitle, 'Cauliflower pasta');
     expect(saved.snapshot?.readyInMinutes, 45);
     expect(saved.snapshot?.healthScore, 19);
->>>>>>> 9ff07f3da53f02e969dfce61142f8063a69fd407
   });
 }
