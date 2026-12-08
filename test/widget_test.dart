@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pbp_django_auth/pbp_django_auth.dart';
+import 'package:provider/provider.dart';
 import 'package:spoonfed_mobile/main.dart';
 import 'package:spoonfed_mobile/core/widgets/app_shell.dart';
 import 'package:spoonfed_mobile/core/widgets/mobile_navigation.dart';
 import 'package:spoonfed_mobile/features/main/screens/discover_page.dart';
-import 'package:spoonfed_mobile/features/food_of_the_day/screens/food_of_the_day_page.dart';
+import 'package:spoonfed_mobile/features/food_of_the_day/models/meal_comment.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/models/past_meal_item.dart';
+import 'package:spoonfed_mobile/features/food_of_the_day/models/recipe_detail.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/models/saved_meal.dart';
+import 'package:spoonfed_mobile/features/food_of_the_day/screens/comment_posted_page.dart';
+import 'package:spoonfed_mobile/features/food_of_the_day/screens/food_of_the_day_page.dart';
+import 'package:spoonfed_mobile/features/food_of_the_day/screens/saved_meal_page.dart';
 
 void main() {
   testWidgets('Shell preserves four primary and two secondary destinations', (
@@ -49,6 +55,81 @@ void main() {
         .onBrowseRecipes!();
     await tester.pump();
     expect(find.text('Meal Plan Module'), findsOneWidget);
+  });
+
+  testWidgets('CommentPostedPage matches Reference For Mobile MB43', (
+    tester,
+  ) async {
+    final comment = MealComment(
+      id: 1,
+      username: 'Sasa',
+      text: 'The toasted breadcrumbs worked well with the cauliflower.',
+      isOwner: true,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CommentPostedPage(
+          recipeTitle: 'Cauliflower pasta',
+          comment: comment,
+        ),
+      ),
+    );
+
+    expect(find.text('Community comments'), findsOneWidget);
+    expect(find.text('COMMENT POSTED'), findsOneWidget);
+    expect(find.text('Cauliflower pasta'), findsOneWidget);
+    expect(find.text('Sasa · Just now'), findsOneWidget);
+    expect(
+      find.text('The toasted breadcrumbs worked well with the cauliflower.'),
+      findsOneWidget,
+    );
+    expect(find.text('Back to recipe'), findsOneWidget);
+  });
+
+  testWidgets('SavedMealPage renders quick facts and Remove saved meal sheet', (
+    tester,
+  ) async {
+    final saved = SavedMeal(
+      id: 1,
+      mealId: 10,
+      recipeId: 715497,
+      recipeTitle: 'Cauliflower pasta',
+      snapshot: RecipeDetail(
+        id: 715497,
+        title: 'Cauliflower pasta',
+        calories: 584,
+        servings: 2,
+        readyInMinutes: 45,
+        healthScore: 19,
+        ingredients: ['1 tbsp butter'],
+      ),
+    );
+
+    await tester.pumpWidget(
+      Provider<CookieRequest>(
+        create: (_) => CookieRequest(),
+        child: MaterialApp(home: SavedMealPage(savedMeal: saved)),
+      ),
+    );
+
+    expect(find.text('SAVED MEAL'), findsOneWidget);
+    expect(find.text('45 min'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('584 kcal'), findsNWidgets(2));
+    expect(find.text('19 / 100'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Remove from saved'),
+      200.0,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Remove from saved'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Remove saved meal?'), findsOneWidget);
+    expect(find.text('Remove meal'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
   });
 
   test('MealListResponse parses today meal and enriched past_meals JSON', () {
