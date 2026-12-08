@@ -10,8 +10,7 @@ import '../models/history_item.dart';
 import '../models/saved_item.dart';
 import '../models/user_profile.dart';
 
-/// Exception thrown when a Django Profile API call fails or returns validation
-/// errors so screens can display concise, user-friendly feedback.
+
 class ProfileApiException implements Exception {
   final String message;
 
@@ -21,8 +20,7 @@ class ProfileApiException implements Exception {
   String toString() => message;
 }
 
-/// Centralized service bridging Flutter's `CookieRequest` session with every
-/// endpoint in `midterm-project/profiles/api_views.py`.
+
 class ProfileService {
   final CookieRequest request;
 
@@ -30,8 +28,7 @@ class ProfileService {
 
   String _url(String path) => '${ApiConfig.baseUrl}$path';
 
-  /// Converts relative `/media/...` URLs from Django into full URLs for
-  /// `Image.network`.
+
   static String? resolveMediaUrl(String? rawUrl) {
     if (rawUrl == null || rawUrl.trim().isEmpty) return null;
     if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
@@ -43,11 +40,7 @@ class ProfileService {
     return '${ApiConfig.baseUrl}/$rawUrl';
   }
 
-  // ---------------------------------------------------------------------------
-  // Authentication: Login, Register, Logout
-  // ---------------------------------------------------------------------------
 
-  /// Checks whether the stored `CookieRequest` session is still valid on Django.
   Future<bool> checkSession() async {
     await request.init();
     if (!request.loggedIn) return false;
@@ -63,7 +56,7 @@ class ProfileService {
     }
   }
 
-  /// Authenticates with Django's session login endpoint (`/api/auth/login/`).
+ 
   Future<void> login({
     required String username,
     required String password,
@@ -80,7 +73,7 @@ class ProfileService {
     );
   }
 
-  /// Creates a new user + profile via `/api/auth/register/` (Step 1 + Step 2).
+ 
   Future<void> register({
     required String username,
     required String email,
@@ -88,7 +81,22 @@ class ProfileService {
     required String password2,
     List<String> diet = const [],
     List<String> allergies = const [],
+    Uint8List? profilePictureBytes,
+    String? profilePictureFilename,
   }) async {
+    if (profilePictureBytes != null && profilePictureBytes.isNotEmpty) {
+      return _registerMultipart(
+        username: username,
+        email: email,
+        password: password,
+        password2: password2,
+        diet: diet,
+        allergies: allergies,
+        profilePictureBytes: profilePictureBytes,
+        profilePictureFilename: profilePictureFilename ?? 'profile.jpg',
+      );
+    }
+
     final response = await request.postJson(
       _url('/api/auth/register/'),
       jsonEncode({
@@ -108,16 +116,64 @@ class ProfileService {
     );
   }
 
-  /// Logs out of the active Django session (`/api/auth/logout/`).
+  Future<void> _registerMultipart({
+    required String username,
+    required String email,
+    required String password,
+    required String password2,
+    required List<String> diet,
+    required List<String> allergies,
+    required Uint8List profilePictureBytes,
+    required String profilePictureFilename,
+  }) async {
+    final multipart = http.MultipartRequest(
+      'POST',
+      Uri.parse(_url('/api/auth/register/')),
+    );
+
+    multipart.fields['username'] = username.trim();
+    multipart.fields['email'] = email.trim();
+    multipart.fields['password'] = password;
+    multipart.fields['password2'] = password2;
+    multipart.fields['diet'] = jsonEncode(diet);
+    multipart.fields['allergies'] = jsonEncode(allergies);
+    multipart.files.add(
+      http.MultipartFile.fromBytes(
+        'profile_picture',
+        profilePictureBytes,
+        filename: profilePictureFilename,
+      ),
+    );
+
+    final client = http.Client();
+    if (kIsWeb) {
+      // ignore: avoid_dynamic_calls
+      (client as dynamic).withCredentials = true;
+    }
+
+    try {
+      final streamed = await client.send(multipart);
+      final body = await streamed.stream.bytesToString();
+      final decoded = jsonDecode(body);
+      if (streamed.statusCode >= 200 &&
+          streamed.statusCode < 300 &&
+          decoded is Map &&
+          decoded['status'] == true) {
+        return;
+      }
+      throw ProfileApiException(
+        _extractError(decoded, fallback: 'Registration failed.'),
+      );
+    } finally {
+      client.close();
+    }
+  }
+
+
   Future<void> logout() async {
     await request.logout(_url('/api/auth/logout/'));
   }
 
-  // ---------------------------------------------------------------------------
-  // Profile & Account Settings (MB28, MB29, MB30, MB32, MB33)
-  // ---------------------------------------------------------------------------
-
-  /// Fetches the authenticated user's profile, preferences, and choices.
   Future<UserProfile> fetchProfile() async {
     final response = await request.get(_url('/api/auth/profile/'));
     if (response is Map<String, dynamic> && response.containsKey('username')) {
@@ -131,8 +187,7 @@ class ProfileService {
     );
   }
 
-  /// Updates personal info fields (`full_name`, `date_of_birth`, `domicile`)
-  /// and optionally uploads a new profile picture via multipart form data.
+
   Future<UserProfile> updateAccount({
     required String fullName,
     required String dateOfBirth,
@@ -225,7 +280,7 @@ class ProfileService {
     }
   }
 
-  /// Removes the stored profile picture (`POST /api/auth/profile/picture/delete/`).
+
   Future<UserProfile> removeProfilePicture() async {
     final response = await request.post(
       _url('/api/auth/profile/picture/delete/'),
@@ -241,7 +296,6 @@ class ProfileService {
     );
   }
 
-  /// Updates food preferences (`diet`, `allergies`, `calorie_target`) for MB30.
   Future<UserProfile> updatePreferences({
     required List<String> diet,
     required List<String> allergies,
@@ -287,7 +341,7 @@ class ProfileService {
     );
   }
 
-  /// Permanently deletes the current user account via `/api/auth/profile/delete/` (MB33).
+ 
   Future<void> deleteAccount() async {
     final response = await request.post(
       _url('/api/auth/profile/delete/'),
@@ -304,12 +358,7 @@ class ProfileService {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Saved Collection (MB27)
-  // ---------------------------------------------------------------------------
 
-  /// Loads saved items filtered by category (`all`, `product`, `comparison`,
-  /// `article`, `meal`).
   Future<List<SavedItem>> fetchSavedItems({String category = 'all'}) async {
     final response = await request.get(
       _url('/api/auth/saved/?category=$category'),
@@ -341,11 +390,7 @@ class ProfileService {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Viewing History (MB31, MB34, MB35)
-  // ---------------------------------------------------------------------------
 
-  /// Fetches recently viewed products ordered newest-first.
   Future<List<HistoryItem>> fetchHistory() async {
     final response = await request.get(_url('/api/auth/history/'));
     if (response is Map && response['items'] is List) {
@@ -383,9 +428,7 @@ class ProfileService {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Error Extraction Helper
-  // ---------------------------------------------------------------------------
+
 
   String _extractError(dynamic response, {required String fallback}) {
     if (response is! Map) return fallback;
