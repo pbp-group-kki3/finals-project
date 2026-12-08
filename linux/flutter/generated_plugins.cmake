@@ -3,11 +3,7 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
-<<<<<<< HEAD
-  file_selector_linux
-=======
   url_launcher_linux
->>>>>>> 9ff07f3da53f02e969dfce61142f8063a69fd407
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
