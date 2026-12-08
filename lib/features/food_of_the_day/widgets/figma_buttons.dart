@@ -42,44 +42,6 @@ class SpoonFeedPrimaryButton extends StatelessWidget {
   }
 }
 
-/// Full-width secondary subtle button inheriting [AppTheme.mobile] tokens.
-class SpoonFeedSecondaryButton extends StatelessWidget {
-  final String label;
-  final VoidCallback? onPressed;
-  final bool isLoading;
-
-  const SpoonFeedSecondaryButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.isLoading = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: OutlinedButton(
-        onPressed: isLoading ? null : onPressed,
-        child: isLoading
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.textPrimary,
-                ),
-              )
-            : Text(
-                label,
-                style: MobileType.control.style(AppColors.textPrimary),
-              ),
-      ),
-    );
-  }
-}
-
 /// Card list item matching Figma `Reference For Mobile` (`1147:11189` / `1147:13245`).
 class MobileListItem extends StatelessWidget {
   final String title;

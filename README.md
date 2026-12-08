@@ -113,6 +113,7 @@ All paths below are relative to the PWS base URL. `GET /api/health/` is the publ
 - Browse personal plans and open a day to see meal photos, cooking times, calories, and macronutrients.
 - Replace an individual meal with a suggested recipe. Rename, edit, or delete a plan.
 - Browse recipes by search term, meal type, diet, maximum calories, and maximum cooking time.
+- Open a recipe to see its ingredients, nutrition per serving, and steps.
 
 ### Django REST Framework Endpoints
 
@@ -122,6 +123,7 @@ All paths below are relative to the PWS base URL. `GET /api/health/` is the publ
 | POST | `/api/meal-plans/` | Yes | Create a plan using recipes selected from Spoonacular. |
 | GET | `/api/meal-plans/form-options/` | Yes | Get diet and allergy choices, input limits, and profile defaults. |
 | GET | `/api/meal-plans/recipes/` | Yes | Browse recipes using `q`, `meal`, `diet`, `max_calories`, `max_minutes`, and `page`. |
+| GET | `/api/meal-plans/recipes/<id>/` | Yes | Get one recipe with its ingredients and steps. |
 | GET | `/api/meal-plans/<id>/` | Yes | Open a plan with its day-by-day meals and recipe details. |
 | PUT | `/api/meal-plans/<id>/` | Yes | Update all plan settings. Recipes are selected again only when needed. |
 | PATCH | `/api/meal-plans/<id>/` | Yes | Update selected settings, such as the plan name. |
@@ -136,7 +138,7 @@ All paths below are relative to the PWS base URL. `GET /api/health/` is the publ
 - `404` when a plan or meal is missing or belongs to another member.
 - `503` when an operation requires Spoonacular and the service is unavailable or its quota is exhausted. An existing plan can still open with a recipe error message.
 
-**Django files** · `feat/meal-plan-api`
+**Django files** · `feat/meal-plan-api`, `feat/meal-plan-recipe-api`
 
 - Added `meal_plan/serializers.py`, `meal_plan/api_views.py`, `meal_plan/api_urls.py`, and `meal_plan/test_api.py`.
 - Updated `midterm_project/urls.py` to register `/api/meal-plans/`.
