@@ -98,3 +98,75 @@ Widget imageGallery(List<ImageProvider> photos) => ResponsiveGrid(
 ```
 
 Existing module bodies render with the additional space supplied by the shell. Several are centered text placeholders. Food of the Day retains its own padded lists, headers and button rows. Each module owner can adopt responsive grids, image slots or action wrapping when building or revising their own screens.
+
+## Shared mobile interaction components
+
+Use the finalized [Figma Mobile Design System section](https://www.figma.com/design/CPywGGQPpltri1IsAXi0hK/?node-id=1340-14636). The widgets below live under `lib/core/widgets/`. The runnable examples in `test/core/mobile_components_preview.dart` use local state.
+
+| File | Component and sizing |
+| --- | --- |
+| `mobile_search.dart` | `SpoonFeedSearchField` fills the available width and is 44 logical pixels high at default text scale. It has a trailing submit icon and shows Clear for a populated query. Pass a controller owned and disposed by the caller. `SpoonFeedAdjustmentButton` uses a 44 square with a 20 px icon, radius 10 and optional count. |
+| `mobile_chips.dart` | `SpoonFeedChip` has a 27 px minimum visible pill with a 34 px dense or 44 px regular target. `SpoonFeedChipGroup` wraps with 6 px gaps. Use `scrollable: true` when the design requires one horizontal strip. A removable chip calls its supplied callback. |
+| `mobile_actions.dart` | `MobileAction` has a 44 px minimum height and a 14 px semibold label. A null callback disables it. `SpoonFeedActionRow` gives two actions equal widths with an 8 px gap and stacks them when their scaled labels need more room. |
+| `mobile_feedback.dart` | `SpoonFeedDialog` uses 24 px outer insets, a 560 px width cap, 18 px inner padding, 10 px gaps and radius 16. Short content determines the height. Long content scrolls. `showSpoonFeedDialog` adds a 40% black scrim. |
+| `mobile_layouts.dart` | `SpoonFeedSecondaryLayout` accepts optional `titleAction` and `metadata`. The title and trailing action share a row below Back. Metadata sits underneath. |
+
+### Search, filters and inline composition
+
+```dart
+SpoonFeedSearchField(controller: query, onSubmitted: runSearch);
+SpoonFeedAdjustmentButton(label: 'Filter', activeCount: 2, onPressed: openFilters);
+SpoonFeedChipGroup(children: [
+  SpoonFeedChip(label: 'Available', selected: available, onPressed: toggleAvailable),
+  SpoonFeedChip(label: 'Organic', dense: true, removable: true, onPressed: clearOrganic),
+]);
+SpoonFeedInlineAction(
+  input: TextField(controller: draft),
+  action: MobileAction('Send', canSend ? submitDraft : null),
+);
+```
+
+The inline action moves below the input when its label leaves too little editing space. Feature owners provide validation, submit behavior and query state. Existing callers can continue using `SpoonFeedField`.
+
+### Dialogs, workflow actions and title controls
+
+```dart
+final confirmed = await showSpoonFeedDialog<bool>(
+  context,
+  builder: (dialog) => SpoonFeedDialog(
+    title: 'Save changes?',
+    primary: MobileAction('Save', () => Navigator.pop(dialog, true)),
+    secondary: MobileAction('Cancel', () => Navigator.pop(dialog, false),
+        style: MobileActionStyle.secondary),
+  ),
+);
+```
+
+Use the optional `content` slot for a form and manage its draft inside the dialog route. Use the result to trigger feature-owned persistence. Update the visible saved state after success.
+
+```dart
+SpoonFeedSecondaryLayout(
+  title: 'Details',
+  metadata: 'Updated today',
+  titleAction: SpoonFeedCollectionButton.bookmark(
+    selected: saved, label: 'Save to collection', onPressed: requestSave),
+  action: SpoonFeedActionRow(primary: MobileAction('Continue', next)),
+  child: content,
+);
+```
+
+In a standalone workflow scaffold, use `bottomNavigationBar: SpoonFeedWorkflowActions(primary: MobileAction('Apply', apply), secondary: MobileAction('Clear', clear, style: MobileActionStyle.secondary))`. It reserves space for safe areas and the keyboard, with 24 px horizontal, 8 px top and 16 px bottom padding. Put scrolling content in the scaffold body.
+
+Use `SpoonFeedCollectionButton.favorite(selected: favorite, label: 'Favorite', onPressed: toggleFavorite)` for Discovery, Blog and Food of the Day favorites. Use the bookmark variant for Comparison and Meal Plan collections. Both use a 19 px glyph in a 36 px circle with a 44 px target. Comment likes retain their own interaction.
+
+### Empty and authentication-required states
+
+```dart
+SpoonFeedEmptyState(heading: 'No results', description: 'Try another search.',
+    primary: MobileAction('Clear filters', clear));
+SpoonFeedAuthenticationRequired(
+    heading: 'Sign in required', description: 'Sign in to view your collection.',
+    onLogin: openLogin, onSignUp: openSignup);
+```
+
+These cards grow with their copy and actions, using 20 px horizontal and 24 px vertical padding. Features supply navigation, authorization checks, text, persistence and any migration of existing screens.
