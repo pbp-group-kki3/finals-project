@@ -37,16 +37,59 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     final request = context.read<CookieRequest>();
-    if (request.initialized && !request.loggedIn) {
+    final service = ProfileService(request);
+    if (request.initialized &&
+        request.loggedIn &&
+        service.cachedProfile != null) {
+      _profile = service.cachedProfile;
+      _loadSessionAndProfile(showSpinner: false, silentAuthFailure: true);
+    } else if (request.initialized && !request.loggedIn) {
       _isLoading = false;
       _profile = null;
     } else {
-      _loadSessionAndProfile(showSpinner: request.initialized && request.loggedIn);
+      _loadSessionAndProfile(
+        showSpinner: request.initialized && request.loggedIn,
+        silentAuthFailure: true,
+      );
     }
   }
 
-  /// Verifies the stored session cookie and fetches [UserProfile] if active.
-  Future<void> _loadSessionAndProfile({bool showSpinner = true}) async {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final request = context.read<CookieRequest>();
+    final service = ProfileService(request);
+    if (request.loggedIn && _profile == null && !_isLoading) {
+      if (service.cachedProfile != null) {
+        _profile = service.cachedProfile;
+      }
+      _loadSessionAndProfile(
+        showSpinner: _profile == null,
+        silentAuthFailure: false,
+      );
+    } else if (!request.loggedIn && _profile != null) {
+      _profile = null;
+    }
+  }
+
+  Future<void> _loadSessionAndProfile({
+    bool showSpinner = true,
+    bool silentAuthFailure = false,
+  }) async {
+    final request = context.read<CookieRequest>();
+    final service = ProfileService(request);
+
+    final hasSession = await service.checkSession();
+    if (!hasSession) {
+      if (!mounted) return;
+      setState(() {
+        _profile = null;
+        _errorMessage = null;
+        _isLoading = false;
+      });
+      return;
+    }
+
     if (showSpinner && mounted) {
       setState(() {
         _isLoading = true;
@@ -54,25 +97,7 @@ class _ProfilePageState extends State<ProfilePage> {
       });
     }
 
-    final request = context.read<CookieRequest>();
-    final service = ProfileService(request);
-
     try {
-      final hasSession = await service.checkSession();
-      if (!hasSession) {
-        if (!mounted) return;
-        setState(() {
-          _profile = null;
-          _errorMessage = null;
-          _isLoading = false;
-        });
-        return;
-      }
-
-      if (mounted && !_isLoading) {
-        setState(() => _isLoading = true);
-      }
-
       final profile = await service.fetchProfile();
       if (!mounted) return;
       setState(() {
@@ -81,16 +106,20 @@ class _ProfilePageState extends State<ProfilePage> {
         _isLoading = false;
       });
     } on ProfileApiException catch (e) {
+      if (silentAuthFailure) {
+        request.loggedIn = false;
+      }
       if (!mounted) return;
       setState(() {
-        _profile = null;
-        _errorMessage = e.message;
+        if (silentAuthFailure) {
+          _profile = null;
+        }
+        _errorMessage = silentAuthFailure ? null : e.message;
         _isLoading = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _profile = null;
         _errorMessage =
             'Could not connect to Django. Make sure the server is running.';
         _isLoading = false;
@@ -101,21 +130,30 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _openLogin() async {
     final loggedIn = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => LoginPage(
+        builder: (_) => const LoginPage(
           subtitle: 'Log in to view your profile, preferences and saved items.',
-          onLoginSuccess: () => _loadSessionAndProfile(),
         ),
       ),
     );
     if (loggedIn == true && mounted) {
-      await _loadSessionAndProfile();
+      final service = ProfileService(context.read<CookieRequest>());
+      if (service.cachedProfile != null) {
+        setState(() {
+          _profile = service.cachedProfile;
+          _errorMessage = null;
+        });
+      }
+      await _loadSessionAndProfile(
+        showSpinner: _profile == null,
+        silentAuthFailure: false,
+      );
     }
   }
 
   Future<void> _openRegister() async {
-    final registered = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const RegisterPage()),
-    );
+    final registered = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const RegisterPage()));
     if (registered == true && mounted) {
       await _openLogin();
     }
@@ -315,7 +353,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _buildAuthenticatedView(UserProfile profile, double gutter) {
     return RefreshIndicator(
-      onRefresh: _loadSessionAndProfile,
+      onRefresh: () => _loadSessionAndProfile(silentAuthFailure: false),
       color: AppColors.brand,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -324,6 +362,10 @@ class _ProfilePageState extends State<ProfilePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('My profile', style: MobileType.page.style()),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: AppSpacing.gap),
+              SpoonFeedDangerNotice(message: _errorMessage!),
+            ],
             const SizedBox(height: AppSpacing.gap),
             _buildIdentityCard(profile),
             const SizedBox(height: AppSpacing.gap),
@@ -340,7 +382,8 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => _openSavedCollection(initialCategory: 'all'),
+                    onPressed: () =>
+                        _openSavedCollection(initialCategory: 'all'),
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.textBrand,
                       minimumSize: const Size(0, AppDimensions.touch),
@@ -361,8 +404,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 SpoonFeedMenuEntry(
                   icon: AppIcons.bookmark,
                   label: 'Saved products',
-                  onTap: () =>
-                      _openSavedCollection(initialCategory: 'product'),
+                  onTap: () => _openSavedCollection(initialCategory: 'product'),
                 ),
                 SpoonFeedMenuEntry(
                   icon: Icons.bar_chart_rounded,
@@ -378,8 +420,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 SpoonFeedMenuEntry(
                   icon: Icons.article_outlined,
                   label: 'Saved articles',
-                  onTap: () =>
-                      _openSavedCollection(initialCategory: 'article'),
+                  onTap: () => _openSavedCollection(initialCategory: 'article'),
                 ),
                 SpoonFeedMenuEntry(
                   icon: AppIcons.history,
@@ -419,7 +460,9 @@ class _ProfilePageState extends State<ProfilePage> {
               onTap: _isLoggingOut ? null : _confirmAndLogout,
               borderRadius: BorderRadius.circular(AppRadius.control),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: AppDimensions.touch),
+                constraints: const BoxConstraints(
+                  minHeight: AppDimensions.touch,
+                ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.inset,

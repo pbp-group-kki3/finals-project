@@ -10,7 +10,6 @@ import '../models/history_item.dart';
 import '../models/saved_item.dart';
 import '../models/user_profile.dart';
 
-
 class ProfileApiException implements Exception {
   final String message;
 
@@ -20,14 +19,22 @@ class ProfileApiException implements Exception {
   String toString() => message;
 }
 
-
 class ProfileService {
+  static UserProfile? _cachedProfile;
+
   final CookieRequest request;
 
   const ProfileService(this.request);
 
+  UserProfile? get cachedProfile => _cachedProfile;
+
   String _url(String path) => '${ApiConfig.baseUrl}$path';
 
+  Future<void> _ensureInitialized() async {
+    if (!request.initialized) {
+      await request.init();
+    }
+  }
 
   static String? resolveMediaUrl(String? rawUrl) {
     if (rawUrl == null || rawUrl.trim().isEmpty) return null;
@@ -40,32 +47,27 @@ class ProfileService {
     return '${ApiConfig.baseUrl}/$rawUrl';
   }
 
-
   Future<bool> checkSession() async {
-    await request.init();
-    if (!request.loggedIn) return false;
-    try {
-      final response = await request.get(_url('/api/auth/login/'));
-      if (response is Map && response['authenticated'] == true) {
-        return true;
-      }
-      request.loggedIn = false;
-      return false;
-    } catch (_) {
-      return request.loggedIn;
-    }
+    await _ensureInitialized();
+    return request.loggedIn;
   }
 
- 
   Future<void> login({
     required String username,
     required String password,
   }) async {
+    await _ensureInitialized();
     final response = await request.login(_url('/api/auth/login/'), {
       'username': username.trim(),
       'password': password,
     });
     if (response is Map && response['status'] == true) {
+      request.loggedIn = true;
+      if (response['profile'] is Map) {
+        _cachedProfile = UserProfile.fromJson(
+          Map<String, dynamic>.from(response['profile'] as Map),
+        );
+      }
       return;
     }
     throw ProfileApiException(
@@ -73,7 +75,6 @@ class ProfileService {
     );
   }
 
- 
   Future<void> register({
     required String username,
     required String email,
@@ -84,6 +85,7 @@ class ProfileService {
     Uint8List? profilePictureBytes,
     String? profilePictureFilename,
   }) async {
+    await _ensureInitialized();
     if (profilePictureBytes != null && profilePictureBytes.isNotEmpty) {
       return _registerMultipart(
         username: username,
@@ -169,24 +171,34 @@ class ProfileService {
     }
   }
 
-
   Future<void> logout() async {
-    await request.logout(_url('/api/auth/logout/'));
+    await _ensureInitialized();
+    try {
+      await request.logout(_url('/api/auth/logout/'));
+    } finally {
+      request.loggedIn = false;
+      _cachedProfile = null;
+    }
   }
 
   Future<UserProfile> fetchProfile() async {
+    await _ensureInitialized();
     final response = await request.get(_url('/api/auth/profile/'));
-    if (response is Map<String, dynamic> && response.containsKey('username')) {
-      return UserProfile.fromJson(response);
-    }
-    if (response is Map && response.containsKey('username')) {
-      return UserProfile.fromJson(Map<String, dynamic>.from(response));
+    if (response is Map) {
+      final data = response['profile'] is Map
+          ? Map<String, dynamic>.from(response['profile'] as Map)
+          : Map<String, dynamic>.from(response);
+      if (data.containsKey('username') &&
+          data['username'].toString().isNotEmpty) {
+        final profile = UserProfile.fromJson(data);
+        _cachedProfile = profile;
+        return profile;
+      }
     }
     throw ProfileApiException(
       _extractError(response, fallback: 'Unable to load your profile.'),
     );
   }
-
 
   Future<UserProfile> updateAccount({
     required String fullName,
@@ -195,6 +207,7 @@ class ProfileService {
     Uint8List? imageBytes,
     String? imageFilename,
   }) async {
+    await _ensureInitialized();
     if (imageBytes != null && imageBytes.isNotEmpty) {
       return _updateAccountMultipart(
         fullName: fullName,
@@ -214,10 +227,14 @@ class ProfileService {
       }),
     );
 
-    if (response is Map && response['status'] == true && response['profile'] is Map) {
-      return UserProfile.fromJson(
+    if (response is Map &&
+        response['status'] == true &&
+        response['profile'] is Map) {
+      final profile = UserProfile.fromJson(
         Map<String, dynamic>.from(response['profile'] as Map),
       );
+      _cachedProfile = profile;
+      return profile;
     }
     throw ProfileApiException(
       _extractError(response, fallback: 'Could not save account changes.'),
@@ -231,13 +248,12 @@ class ProfileService {
     required Uint8List imageBytes,
     required String imageFilename,
   }) async {
-    await request.init();
+    await _ensureInitialized();
     final multipart = http.MultipartRequest(
       'PATCH',
       Uri.parse(_url('/api/auth/profile/')),
     );
 
-    // Reuse the session cookie managed by pbp_django_auth.
     final cookieHeader = request.headers['cookie'];
     if (cookieHeader != null && cookieHeader.isNotEmpty) {
       multipart.headers['cookie'] = cookieHeader;
@@ -268,9 +284,11 @@ class ProfileService {
           streamed.statusCode < 300 &&
           decoded is Map &&
           decoded['profile'] is Map) {
-        return UserProfile.fromJson(
+        final profile = UserProfile.fromJson(
           Map<String, dynamic>.from(decoded['profile'] as Map),
         );
+        _cachedProfile = profile;
+        return profile;
       }
       throw ProfileApiException(
         _extractError(decoded, fallback: 'Failed to upload profile picture.'),
@@ -280,16 +298,20 @@ class ProfileService {
     }
   }
 
-
   Future<UserProfile> removeProfilePicture() async {
+    await _ensureInitialized();
     final response = await request.post(
       _url('/api/auth/profile/picture/delete/'),
       {},
     );
-    if (response is Map && response['status'] == true && response['profile'] is Map) {
-      return UserProfile.fromJson(
+    if (response is Map &&
+        response['status'] == true &&
+        response['profile'] is Map) {
+      final profile = UserProfile.fromJson(
         Map<String, dynamic>.from(response['profile'] as Map),
       );
+      _cachedProfile = profile;
+      return profile;
     }
     throw ProfileApiException(
       _extractError(response, fallback: 'Could not remove profile picture.'),
@@ -301,6 +323,7 @@ class ProfileService {
     required List<String> allergies,
     int? calorieTarget,
   }) async {
+    await _ensureInitialized();
     final response = await request.postJson(
       _url('/api/auth/profile/'),
       jsonEncode({
@@ -309,10 +332,14 @@ class ProfileService {
         'calorie_target': calorieTarget,
       }),
     );
-    if (response is Map && response['status'] == true && response['profile'] is Map) {
-      return UserProfile.fromJson(
+    if (response is Map &&
+        response['status'] == true &&
+        response['profile'] is Map) {
+      final profile = UserProfile.fromJson(
         Map<String, dynamic>.from(response['profile'] as Map),
       );
+      _cachedProfile = profile;
+      return profile;
     }
     throw ProfileApiException(
       _extractError(response, fallback: 'Could not save preferences.'),
@@ -325,6 +352,7 @@ class ProfileService {
     required String newPassword,
     required String confirmPassword,
   }) async {
+    await _ensureInitialized();
     final response = await request.postJson(
       _url('/api/auth/password/change/'),
       jsonEncode({
@@ -341,16 +369,14 @@ class ProfileService {
     );
   }
 
- 
   Future<void> deleteAccount() async {
-    final response = await request.post(
-      _url('/api/auth/profile/delete/'),
-      {},
-    );
+    await _ensureInitialized();
+    final response = await request.post(_url('/api/auth/profile/delete/'), {});
     if (response is Map && response['status'] == true) {
       request.loggedIn = false;
       request.cookies = {};
       request.jsonData = {};
+      _cachedProfile = null;
       return;
     }
     throw ProfileApiException(
@@ -358,14 +384,17 @@ class ProfileService {
     );
   }
 
-
   Future<List<SavedItem>> fetchSavedItems({String category = 'all'}) async {
+    await _ensureInitialized();
     final response = await request.get(
       _url('/api/auth/saved/?category=$category'),
     );
     if (response is Map && response['items'] is List) {
       return (response['items'] as List)
-          .map((item) => SavedItem.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) =>
+                SavedItem.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
           .toList();
     }
     throw ProfileApiException(
@@ -378,6 +407,7 @@ class ProfileService {
     required String itemType,
     required int id,
   }) async {
+    await _ensureInitialized();
     final response = await request.post(
       _url('/api/auth/saved/$itemType/$id/remove/'),
       {},
@@ -390,12 +420,15 @@ class ProfileService {
     );
   }
 
-
   Future<List<HistoryItem>> fetchHistory() async {
+    await _ensureInitialized();
     final response = await request.get(_url('/api/auth/history/'));
     if (response is Map && response['items'] is List) {
       return (response['items'] as List)
-          .map((item) => HistoryItem.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) =>
+                HistoryItem.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
           .toList();
     }
     throw ProfileApiException(
@@ -405,6 +438,7 @@ class ProfileService {
 
   /// Removes one item from viewing history.
   Future<void> removeHistoryItem(int id) async {
+    await _ensureInitialized();
     final response = await request.post(
       _url('/api/auth/history/$id/delete/'),
       {},
@@ -419,6 +453,7 @@ class ProfileService {
 
   /// Clears all viewing history items for the current user.
   Future<void> clearHistory() async {
+    await _ensureInitialized();
     final response = await request.post(_url('/api/auth/history/clear/'), {});
     if (response is Map && response['status'] == true) {
       return;
@@ -427,8 +462,6 @@ class ProfileService {
       _extractError(response, fallback: 'Could not clear history.'),
     );
   }
-
-
 
   String _extractError(dynamic response, {required String fallback}) {
     if (response is! Map) return fallback;
@@ -449,10 +482,12 @@ class ProfileService {
       }
     }
 
-    if (response['message'] != null && response['message'].toString().isNotEmpty) {
+    if (response['message'] != null &&
+        response['message'].toString().isNotEmpty) {
       return response['message'].toString();
     }
-    if (response['detail'] != null && response['detail'].toString().isNotEmpty) {
+    if (response['detail'] != null &&
+        response['detail'].toString().isNotEmpty) {
       return response['detail'].toString();
     }
     return fallback;
