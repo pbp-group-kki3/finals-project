@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_typography.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/theme/mobile_type.dart';
 import '../models/recipe_detail.dart';
 
-/// Ingredients panel matching Figma MB14 & MB48 (`Panel / Ingredients`).
+/// Ingredients panel matching Figma `Reference For Mobile` (`1147:11210` / `1147:12261`).
 class IngredientsPanel extends StatelessWidget {
   final RecipeDetail recipe;
 
@@ -17,7 +18,7 @@ class IngredientsPanel extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: BoxDecoration(
         color: AppColors.bgCanvas,
         borderRadius: BorderRadius.circular(14),
@@ -27,23 +28,23 @@ class IngredientsPanel extends StatelessWidget {
         children: [
           Text(
             title,
-            style: AppTypography.title(color: AppColors.textPrimary),
+            style: MobileType.control.style(AppColors.textPrimary),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.gap),
           if (recipe.ingredients.isNotEmpty)
             ...recipe.ingredients.map(
               (item) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: AppSpacing.gap),
                 child: Text(
                   '•  $item',
-                  style: AppTypography.bodySmall(color: AppColors.textMuted),
+                  style: MobileType.body.style(AppColors.textMuted),
                 ),
               ),
             )
           else
             Text(
               'Ingredient breakdown is not available for this recipe.',
-              style: AppTypography.bodySmall(color: AppColors.textMuted),
+              style: MobileType.body.style(AppColors.textMuted),
             ),
         ],
       ),
