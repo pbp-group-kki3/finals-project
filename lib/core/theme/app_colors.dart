@@ -24,6 +24,10 @@ class AppColors {
 
   // Accent & Status
   static const Color accent = Color(0xFFF59E0B);
+  static const Color warning = Color(0xFFD97706);
+  static const Color destructiveFill = Color(0xFFEF4444);
+  static const Color navSelected = textPrimary;
+  static const Color navUnselected = textOnBrand;
   static const Color success = Color(0xFF16A34A);
   static const Color successSubtle = Color(0xFFE7F9EF);
   static const Color danger = Color(0xFFDC2626);
@@ -31,8 +35,12 @@ class AppColors {
 
   // Text
   static const Color textPrimary = Color(0xFF14161B);
-  static const Color textSecondary = Color(0xFF4B5361); // Figma --text/secondary
-  static const Color textMuted = Color(0xFF6B7280); // Figma --color-text-secondary
+  static const Color textSecondary = Color(
+    0xFF4B5361,
+  ); // Figma --text/secondary
+  static const Color textMuted = Color(
+    0xFF6B7280,
+  ); // Figma --color-text-secondary
   static const Color textTertiary = Color(0xFF9AA1B1);
   static const Color textBrand = Color(0xFF447241);
   static const Color textOnBrand = Color(0xFFFFFFFF);
