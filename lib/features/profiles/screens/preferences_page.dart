@@ -2,21 +2,113 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/spoonfed_theme.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/mobile_actions.dart';
+import '../../../core/widgets/mobile_chips.dart';
+import '../../../core/widgets/mobile_layouts.dart';
 import '../models/user_profile.dart';
 import '../services/profile_service.dart';
 import '../widgets/spoonfed_widgets.dart';
 
-/// MB30 — Food preferences screen (`/profiles/edit/` preferences section).
-/// Allows multi-selecting diets & allergies (MB64 modal sheets) and setting a
-/// daily calorie target, matching Django's `PreferencesForm`.
+String _formatCalories(int value) {
+  final str = value.toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < str.length; i++) {
+    if (i > 0 && (str.length - i) % 3 == 0) {
+      buffer.write(',');
+    }
+    buffer.write(str[i]);
+  }
+  return buffer.toString();
+}
+
+/// Summary view of the user's dietary preferences (Figma `Preferences / View`).
+class PreferencesViewPage extends StatefulWidget {
+  final UserProfile initialProfile;
+
+  const PreferencesViewPage({super.key, required this.initialProfile});
+
+  @override
+  State<PreferencesViewPage> createState() => _PreferencesViewPageState();
+}
+
+class _PreferencesViewPageState extends State<PreferencesViewPage> {
+  late UserProfile _profile;
+
+  @override
+  void initState() {
+    super.initState();
+    _profile = widget.initialProfile;
+  }
+
+  Future<void> _openEditor() async {
+    final updated = await Navigator.of(context).push<UserProfile>(
+      MaterialPageRoute(
+        builder: (_) => PreferencesPage(initialProfile: _profile),
+      ),
+    );
+    if (updated != null && mounted) {
+      setState(() => _profile = updated);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final calorieText = _profile.calorieTarget != null
+        ? '${_formatCalories(_profile.calorieTarget!)} kcal'
+        : 'Not set';
+
+    return SpoonFeedProfileTheme(
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) Navigator.of(context).pop(_profile);
+        },
+        child: SpoonFeedSecondaryLayout(
+          title: 'Food preferences',
+          onBack: () => Navigator.of(context).pop(_profile),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: AppSpacing.margin),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SpoonFeedListItem(
+                  title: 'Diet',
+                  detail: _profile.dietSummary,
+                  onTap: _openEditor,
+                ),
+                const SizedBox(height: AppSpacing.gap),
+                SpoonFeedListItem(
+                  title: 'Allergies',
+                  detail: _profile.allergySummary,
+                  onTap: _openEditor,
+                ),
+                const SizedBox(height: AppSpacing.gap),
+                SpoonFeedListItem(
+                  title: 'Daily calorie target',
+                  detail: calorieText,
+                  onTap: _openEditor,
+                ),
+                const SizedBox(height: AppSpacing.gap),
+                SizedBox(
+                  width: double.infinity,
+                  child: MobileAction('Edit preferences', _openEditor),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Interactive editor for diet, allergies, and daily calorie target (Figma `Preferences`).
 class PreferencesPage extends StatefulWidget {
   final UserProfile initialProfile;
 
-  const PreferencesPage({
-    super.key,
-    required this.initialProfile,
-  });
+  const PreferencesPage({super.key, required this.initialProfile});
 
   @override
   State<PreferencesPage> createState() => _PreferencesPageState();
@@ -43,93 +135,6 @@ class _PreferencesPageState extends State<PreferencesPage> {
   void dispose() {
     _calorieController.dispose();
     super.dispose();
-  }
-
-  /// Opens a multi-select modal sheet for Diet or Allergy choices (MB64).
-  Future<void> _openMultiSelectSheet({
-    required String title,
-    required List<PreferenceChoice> choices,
-    required Set<String> selectedValues,
-    required ValueChanged<Set<String>> onConfirm,
-  }) async {
-    final draft = Set<String>.from(selectedValues);
-    final result = await showModalBottomSheet<Set<String>>(
-      context: context,
-      backgroundColor: SpoonFeedColors.bgSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(SpoonFeedMetrics.radiusLg),
-        ),
-      ),
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(SpoonFeedMetrics.spaceXl),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(title, style: SpoonFeedTextStyles.headingH3),
-                    const SizedBox(height: SpoonFeedMetrics.spaceMd),
-                    Flexible(
-                      child: ListView(
-                        shrinkWrap: true,
-                        children: choices.map((choice) {
-                          final checked = draft.contains(choice.value);
-                          return CheckboxListTile(
-                            value: checked,
-                            activeColor: SpoonFeedColors.bgBrand,
-                            title: Text(
-                              choice.label,
-                              style: SpoonFeedTextStyles.title,
-                            ),
-                            contentPadding: EdgeInsets.zero,
-                            onChanged: (value) {
-                              setModalState(() {
-                                if (value == true) {
-                                  draft.add(choice.value);
-                                } else {
-                                  draft.remove(choice.value);
-                                }
-                              });
-                            },
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                    const SizedBox(height: SpoonFeedMetrics.spaceMd),
-                    SpoonFeedButton(
-                      label: 'Done',
-                      variant: SpoonFeedButtonVariant.primary,
-                      onPressed: () => Navigator.of(sheetContext).pop(draft),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-
-    if (result != null) {
-      onConfirm(result);
-    }
-  }
-
-  String get _dietDisplayText {
-    if (_selectedDiets.isEmpty) return 'None selected';
-    final labels = {
-      for (final c in widget.initialProfile.availableDiets) c.value: c.label,
-    };
-    return _selectedDiets.map((v) => labels[v] ?? v).join(', ');
-  }
-
-  String get _allergyDisplayText {
-    if (_selectedAllergies.isEmpty) return 'None selected';
-    return _selectedAllergies.join(', ');
   }
 
   Future<void> _savePreferences() async {
@@ -175,58 +180,84 @@ class _PreferencesPageState extends State<PreferencesPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SpoonFeedSubScreenScaffold(
-      children: [
-        Text('Food preferences', style: SpoonFeedTextStyles.headingSerif),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        if (_errorMessage != null) ...[
-          SpoonFeedDangerNotice(message: _errorMessage!),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        ],
-        SpoonFeedPickerField(
-          label: 'Diet',
-          valueText: _dietDisplayText,
-          isPlaceholder: _selectedDiets.isEmpty,
-          onTap: () => _openMultiSelectSheet(
-            title: 'Select diet preferences',
-            choices: widget.initialProfile.availableDiets,
-            selectedValues: _selectedDiets,
-            onConfirm: (next) => setState(() => _selectedDiets = next),
+    return SpoonFeedProfileTheme(
+      child: SpoonFeedSecondaryLayout(
+        title: 'Food preferences',
+        action: SpoonFeedActionRow(
+          secondary: MobileAction(
+            'Cancel',
+            _isSaving ? null : () => Navigator.of(context).pop(),
+            style: MobileActionStyle.secondary,
+          ),
+          primary: MobileAction(
+            'Save preferences',
+            _isSaving ? null : _savePreferences,
           ),
         ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedPickerField(
-          label: 'Allergies',
-          valueText: _allergyDisplayText,
-          isPlaceholder: _selectedAllergies.isEmpty,
-          onTap: () => _openMultiSelectSheet(
-            title: 'Select allergies',
-            choices: widget.initialProfile.availableAllergies,
-            selectedValues: _selectedAllergies,
-            onConfirm: (next) => setState(() => _selectedAllergies = next),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: AppSpacing.section),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_errorMessage != null) ...[
+                SpoonFeedDangerNotice(message: _errorMessage!),
+                const SizedBox(height: AppSpacing.gap),
+              ],
+              Text('Diet', style: MobileType.control.style()),
+              const SizedBox(height: AppSpacing.gap),
+              SpoonFeedChipGroup(
+                children: widget.initialProfile.availableDiets.map((choice) {
+                  final selected = _selectedDiets.contains(choice.value);
+                  return SpoonFeedChip(
+                    label: choice.label,
+                    dense: true,
+                    selected: selected,
+                    onPressed: () {
+                      setState(() {
+                        if (selected) {
+                          _selectedDiets.remove(choice.value);
+                        } else {
+                          _selectedDiets.add(choice.value);
+                        }
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: AppSpacing.gap),
+              Text('Allergies', style: MobileType.control.style()),
+              const SizedBox(height: AppSpacing.gap),
+              SpoonFeedChipGroup(
+                children: widget.initialProfile.availableAllergies.map((choice) {
+                  final selected = _selectedAllergies.contains(choice.value);
+                  return SpoonFeedChip(
+                    label: choice.label,
+                    dense: true,
+                    selected: selected,
+                    onPressed: () {
+                      setState(() {
+                        if (selected) {
+                          _selectedAllergies.remove(choice.value);
+                        } else {
+                          _selectedAllergies.add(choice.value);
+                        }
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: AppSpacing.gap),
+              SpoonFeedTextField(
+                label: 'Daily calorie target',
+                placeholder: '1800',
+                controller: _calorieController,
+                keyboardType: TextInputType.number,
+                compactLabel: true,
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedTextField(
-          label: 'Daily calorie target',
-          placeholder: '1800',
-          controller: _calorieController,
-          keyboardType: TextInputType.number,
-        ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedButton(
-          label: 'Save preferences',
-          variant: SpoonFeedButtonVariant.primary,
-          isLoading: _isSaving,
-          onPressed: _savePreferences,
-        ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedButton(
-          label: 'Cancel',
-          variant: SpoonFeedButtonVariant.secondary,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ],
+      ),
     );
   }
 }

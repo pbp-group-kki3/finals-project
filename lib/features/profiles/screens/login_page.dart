@@ -2,17 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/spoonfed_theme.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/mobile_actions.dart';
+import '../../../core/widgets/mobile_layouts.dart';
 import '../services/profile_service.dart';
 import '../widgets/spoonfed_widgets.dart';
 import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
-  final VoidCallback onLoginSuccess;
+  final VoidCallback? onLoginSuccess;
+  final String subtitle;
 
   const LoginPage({
     super.key,
-    required this.onLoginSuccess,
+    this.onLoginSuccess,
+    this.subtitle =
+        'Log in to view your profile, preferences and saved items.',
   });
 
   @override
@@ -54,7 +61,10 @@ class _LoginPageState extends State<LoginPage> {
       await service.login(username: username, password: password);
       if (!mounted) return;
       showSpoonFeedSnackBar(context, 'Welcome back, $username!');
-      widget.onLoginSuccess();
+      widget.onLoginSuccess?.call();
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop(true);
+      }
     } on ProfileApiException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);
@@ -72,9 +82,9 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _openRegister() async {
-    final registered = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const RegisterPage()),
-    );
+    final registered = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const RegisterPage()));
     if (registered == true && mounted) {
       showSpoonFeedSnackBar(
         context,
@@ -85,57 +95,79 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(SpoonFeedMetrics.spaceXl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Sign in', style: SpoonFeedTextStyles.headingSerif),
-          const SizedBox(height: SpoonFeedMetrics.spaceSm),
-          Text(
-            'Log in to manage your dietary preferences, saved items, and viewing history.',
-            style: SpoonFeedTextStyles.bodySmall,
+    final hasError = _errorMessage != null;
+    return SpoonFeedProfileTheme(
+      child: Scaffold(
+        backgroundColor: AppColors.bgCanvas,
+        bottomNavigationBar: SpoonFeedStackedActions(
+          primary: MobileAction(
+            hasError ? 'Try again' : 'Log in',
+            _isSubmitting ? null : _submit,
           ),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-          if (_errorMessage != null) ...[
-            SpoonFeedDangerNotice(message: _errorMessage!),
-            const SizedBox(height: SpoonFeedMetrics.spaceLg),
-          ],
-          SpoonFeedTextField(
-            label: 'Username',
-            placeholder: 'Enter your username',
-            controller: _usernameController,
+          secondary: MobileAction(
+            hasError ? 'Browse as guest' : 'Sign up',
+            _isSubmitting
+                ? null
+                : hasError
+                ? () => Navigator.of(context).maybePop(false)
+                : _openRegister,
+            style: MobileActionStyle.secondary,
           ),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-          SpoonFeedTextField(
-            label: 'Password',
-            placeholder: '••••••••',
-            controller: _passwordController,
-            obscureText: _obscurePassword,
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                color: SpoonFeedColors.textSecondary,
-                size: 20,
+        ),
+        body: SpoonFeedAuthLayout(
+          supportingText: 'Healthy & Sustainable\nLiving, Made Easy.',
+          onBack: () => Navigator.of(context).maybePop(false),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Log in',
+                style: hasError
+                    ? MobileType.page.style()
+                    : MobileType.editorialHeading.style(),
               ),
-              onPressed: () =>
-                  setState(() => _obscurePassword = !_obscurePassword),
-            ),
+              if (!hasError) ...[
+                const SizedBox(height: AppSpacing.gap),
+                Text(
+                  widget.subtitle,
+                  style: MobileType.body.style(AppColors.textMuted),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.gap),
+              if (hasError) ...[
+                SpoonFeedDangerNotice(message: _errorMessage!),
+                const SizedBox(height: AppSpacing.gap),
+              ],
+              SpoonFeedTextField(
+                label: 'Username',
+                placeholder: 'username',
+                controller: _usernameController,
+                compactLabel: hasError,
+                onSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: AppSpacing.gap),
+              SpoonFeedTextField(
+                label: 'Password',
+                placeholder: '••••••••',
+                controller: _passwordController,
+                obscureText: _obscurePassword,
+                onSubmitted: (_) => _submit(),
+                suffixIcon: IconButton(
+                  tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    color: AppColors.textSecondary,
+                    size: AppDimensions.icon,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-          SpoonFeedButton(
-            label: 'Log in',
-            variant: SpoonFeedButtonVariant.primary,
-            isLoading: _isSubmitting,
-            onPressed: _submit,
-          ),
-          const SizedBox(height: SpoonFeedMetrics.spaceMd),
-          SpoonFeedButton(
-            label: 'Create an account',
-            variant: SpoonFeedButtonVariant.secondary,
-            onPressed: _openRegister,
-          ),
-        ],
+        ),
       ),
     );
   }

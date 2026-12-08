@@ -1,252 +1,53 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
-import '../../../core/theme/spoonfed_theme.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/mobile_actions.dart';
+import '../../../core/widgets/mobile_feedback.dart';
 
-/// Dark-green top bar (`#1F3527`, 78px tall) from Figma's `Mobile / Header`.
-/// Displays the SpoonFeed SVG logo on the left and, on sub-screens, the
-/// circular white back button on the right.
-class SpoonFeedHeader extends StatelessWidget {
-  final bool showBackButton;
-  final VoidCallback? onBack;
-  final Widget? trailing;
+/// Wraps profile routes with [AppTheme.mobile] so controls and inputs share
+/// the core theme tokens without requiring global theme changes.
+class SpoonFeedProfileTheme extends StatelessWidget {
+  final Widget child;
 
-  const SpoonFeedHeader({
-    super.key,
-    this.showBackButton = false,
-    this.onBack,
-    this.trailing,
-  });
+  const SpoonFeedProfileTheme({super.key, required this.child});
 
   @override
   Widget build(BuildContext context) {
-    final topInset = MediaQuery.of(context).padding.top;
+    return Theme(data: AppTheme.mobile, child: child);
+  }
+}
+
+/// Bottom legal footer shown on root Guest and Profile screens.
+class SpoonFeedFooter extends StatelessWidget {
+  const SpoonFeedFooter({super.key});
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.only(top: topInset),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.inset),
       decoration: const BoxDecoration(
-        color: SpoonFeedColors.bgFeature,
+        border: Border(top: BorderSide(color: AppColors.borderSubtle)),
       ),
-      child: SizedBox(
-        height: SpoonFeedMetrics.headerHeight,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: SpoonFeedMetrics.spaceXl),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // SpoonFeed brand wordmark & spoons logo copied from midterm-project.
-              SvgPicture.asset(
-                'assets/images/logo.svg',
-                width: 189.51,
-                height: 51.15,
-                fit: BoxFit.contain,
-              ),
-              if (showBackButton)
-                Material(
-                  color: SpoonFeedColors.bgSurface,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: onBack ?? () => Navigator.of(context).maybePop(),
-                    child: SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Center(
-                        child: SvgPicture.asset(
-                          'assets/icons/arrow_left.svg',
-                          width: 20,
-                          height: 20,
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-              else
-                ?trailing,
-            ],
-          ),
-        ),
+      child: Text(
+        '© 2026 PBP Kelompok 3 KKI. Fakultas Ilmu Komputer, Universitas Indonesia.',
+        style: MobileType.secondary.style(AppColors.textSecondary),
       ),
     );
   }
 }
 
-/// Shared bottom navigation bar matching the Figma design (`Discover`, `Meals`,
-/// `Blog`, `Profile`). Used on pushed profile sub-screens so users can jump
-/// directly back to a root tab or pop back smoothly.
-class SpoonFeedBottomNav extends StatelessWidget {
-  final int activeIndex;
-  final ValueChanged<int>? onDestinationSelected;
-
-  const SpoonFeedBottomNav({
-    super.key,
-    this.activeIndex = 3,
-    this.onDestinationSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: SpoonFeedColors.bgSurface,
-        border: Border(
-          top: BorderSide(color: SpoonFeedColors.borderDefault, width: 1),
-        ),
-      ),
-      padding: EdgeInsets.only(
-        left: 11,
-        right: 11,
-        top: 8,
-        bottom: 8 + MediaQuery.of(context).padding.bottom,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _NavItem(
-            iconAsset: 'assets/icons/home.svg',
-            label: 'Discover',
-            isActive: activeIndex == 0,
-            onTap: () => _handleTap(context, 0),
-          ),
-          _NavItem(
-            iconAsset: 'assets/icons/chart.svg',
-            label: 'Meals',
-            isActive: activeIndex == 1,
-            onTap: () => _handleTap(context, 1),
-          ),
-          _NavItem(
-            iconAsset: 'assets/icons/saved.svg',
-            label: 'Blog',
-            isActive: activeIndex == 2,
-            onTap: () => _handleTap(context, 2),
-          ),
-          _NavItem(
-            iconAsset: 'assets/icons/user.svg',
-            label: 'Profile',
-            isActive: activeIndex == 3,
-            onTap: () => _handleTap(context, 3),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _handleTap(BuildContext context, int index) {
-    if (onDestinationSelected != null) {
-      onDestinationSelected!(index);
-      return;
-    }
-    // On pushed profile sub-screens, return to the root shell.
-    if (index == 3) {
-      Navigator.of(context).popUntil((route) => route.isFirst);
-    } else {
-      Navigator.of(context).popUntil((route) => route.isFirst);
-    }
-  }
-}
-
-class _NavItem extends StatelessWidget {
-  final String iconAsset;
-  final String label;
-  final bool isActive;
-  final VoidCallback onTap;
-
-  const _NavItem({
-    required this.iconAsset,
-    required this.label,
-    required this.isActive,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final activeColor = SpoonFeedColors.textBrand;
-    final inactiveColor = SpoonFeedColors.textSecondary;
-    return InkWell(
-      borderRadius: BorderRadius.circular(SpoonFeedMetrics.radiusMd),
-      onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 76, minHeight: 56),
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-        decoration: BoxDecoration(
-          color: isActive ? SpoonFeedColors.bgBrandSubtle : Colors.transparent,
-          borderRadius: BorderRadius.circular(SpoonFeedMetrics.radiusMd),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SvgPicture.asset(
-              iconAsset,
-              width: 20,
-              height: 20,
-              colorFilter: ColorFilter.mode(
-                isActive ? activeColor : inactiveColor,
-                BlendMode.srcIn,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: SpoonFeedTextStyles.caption.copyWith(
-                color: isActive ? activeColor : inactiveColor,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Full-screen layout wrapper used by all pushed Profile sub-screens
-/// (MB27, MB29–MB35), pairing `SpoonFeedHeader` + cream canvas scroll body +
-/// `SpoonFeedBottomNav`.
-class SpoonFeedSubScreenScaffold extends StatelessWidget {
-  final List<Widget> children;
-  final bool showBackButton;
-  final VoidCallback? onBack;
-
-  const SpoonFeedSubScreenScaffold({
-    super.key,
-    required this.children,
-    this.showBackButton = true,
-    this.onBack,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: SpoonFeedColors.bgCanvas,
-      body: Column(
-        children: [
-          SpoonFeedHeader(
-            showBackButton: showBackButton,
-            onBack: onBack,
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(SpoonFeedMetrics.spaceXl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: children,
-              ),
-            ),
-          ),
-          const SpoonFeedBottomNav(activeIndex: 3),
-        ],
-      ),
-    );
-  }
-}
-
-/// White list-item card with a bold title, secondary description, and Figma
-/// right chevron (`Mobile / List item` across MB27, MB28, MB31).
+/// White surface card (`AppRadius.control`) used for single navigation rows,
+/// saved items, categories, preferences summaries, and history entries.
 class SpoonFeedListItem extends StatelessWidget {
   final String title;
   final String detail;
   final VoidCallback? onTap;
   final Widget? trailing;
+  final bool selected;
 
   const SpoonFeedListItem({
     super.key,
@@ -254,36 +55,45 @@ class SpoonFeedListItem extends StatelessWidget {
     required this.detail,
     this.onTap,
     this.trailing,
+    this.selected = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: SpoonFeedColors.bgSurface,
-      borderRadius: BorderRadius.circular(SpoonFeedMetrics.radiusMd),
+      color: AppColors.bgSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        side: selected
+            ? const BorderSide(color: AppColors.borderBrand, width: 1.5)
+            : BorderSide.none,
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(SpoonFeedMetrics.radiusMd),
         child: Padding(
-          padding: const EdgeInsets.all(SpoonFeedMetrics.spaceLg),
+          padding: const EdgeInsets.all(AppSpacing.section),
           child: Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: SpoonFeedTextStyles.title),
-                    const SizedBox(height: SpoonFeedMetrics.spaceSm),
-                    Text(detail, style: SpoonFeedTextStyles.bodySmall),
+                    Text(title, style: MobileType.control.style()),
+                    const SizedBox(height: AppSpacing.gap),
+                    Text(
+                      detail,
+                      style: MobileType.body.style(AppColors.textSecondary),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(width: SpoonFeedMetrics.spaceLg),
+              const SizedBox(width: AppSpacing.section),
               trailing ??
-                  SvgPicture.asset(
-                    'assets/icons/chevron_right.svg',
-                    width: 20,
-                    height: 20,
+                  const Icon(
+                    AppIcons.chevron,
+                    size: AppDimensions.icon,
+                    color: AppColors.textSecondary,
                   ),
             ],
           ),
@@ -293,89 +103,106 @@ class SpoonFeedListItem extends StatelessWidget {
   }
 }
 
-enum SpoonFeedButtonVariant { primary, secondary, danger }
-
-/// Standard 48px-tall pill/rounded button matching Figma (`Save changes`,
-/// `Cancel`, `Remove photo`, `Delete account`, `Clear history`, etc.).
-class SpoonFeedButton extends StatelessWidget {
+/// Specification for a row inside [SpoonFeedGroupedMenuCard].
+class SpoonFeedMenuEntry {
+  final IconData icon;
   final String label;
-  final VoidCallback? onPressed;
-  final SpoonFeedButtonVariant variant;
-  final bool isLoading;
+  final VoidCallback onTap;
 
-  const SpoonFeedButton({
-    super.key,
+  const SpoonFeedMenuEntry({
+    required this.icon,
     required this.label,
-    required this.onPressed,
-    this.variant = SpoonFeedButtonVariant.primary,
-    this.isLoading = false,
+    required this.onTap,
   });
+}
+
+/// Grouped white menu card used on the authenticated Profile screen (`Your collection`
+/// and `Preferences & settings`).
+class SpoonFeedGroupedMenuCard extends StatelessWidget {
+  final List<SpoonFeedMenuEntry> entries;
+
+  const SpoonFeedGroupedMenuCard({super.key, required this.entries});
 
   @override
   Widget build(BuildContext context) {
-    final Color background;
-    final Color foreground;
-    final BorderSide side;
-
-    switch (variant) {
-      case SpoonFeedButtonVariant.primary:
-        background = SpoonFeedColors.bgBrand;
-        foreground = SpoonFeedColors.textOnBrand;
-        side = BorderSide.none;
-        break;
-      case SpoonFeedButtonVariant.secondary:
-        background = SpoonFeedColors.bgSubtle;
-        foreground = SpoonFeedColors.textPrimary;
-        side = const BorderSide(
-          color: SpoonFeedColors.borderDefault,
-          width: 1.5,
-        );
-        break;
-      case SpoonFeedButtonVariant.danger:
-        background = SpoonFeedColors.bgDanger;
-        foreground = SpoonFeedColors.textOnBrand;
-        side = BorderSide.none;
-        break;
-    }
-
-    return SizedBox(
-      width: double.infinity,
-      height: SpoonFeedMetrics.buttonHeight,
-      child: TextButton(
-        onPressed: isLoading ? null : onPressed,
-        style: TextButton.styleFrom(
-          backgroundColor: background,
-          foregroundColor: foreground,
-          disabledBackgroundColor: background.withValues(alpha: 0.65),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(SpoonFeedMetrics.radiusMd),
-            side: side,
-          ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: SpoonFeedMetrics.spaceLg,
-          ),
-        ),
-        child: isLoading
-            ? SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(foreground),
-                ),
-              )
-            : Text(
-                label,
-                style: SpoonFeedTextStyles.buttonLabel.copyWith(
-                  color: foreground,
+    return Material(
+      color: AppColors.bgSurface,
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < entries.length; i++) ...[
+            if (i > 0)
+              const Divider(
+                height: 1,
+                thickness: 1,
+                indent: AppSpacing.inset,
+                endIndent: AppSpacing.inset,
+                color: AppColors.borderSubtle,
+              ),
+            InkWell(
+              onTap: entries[i].onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppDimensions.touch),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.inset,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        entries[i].icon,
+                        size: AppDimensions.icon,
+                        color: AppColors.brand,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          entries[i].label,
+                          style: MobileType.control.style(),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Icon(
+                        AppIcons.chevron,
+                        size: 16,
+                        color: AppColors.textMuted,
+                      ),
+                    ],
+                  ),
                 ),
               ),
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
-/// Labeled text input matching Figma's 48px white bordered box (MB29, MB30, MB32).
+/// Soft red validation / error feedback card (`AppColors.dangerSubtle`).
+class SpoonFeedDangerNotice extends StatelessWidget {
+  final String message;
+
+  const SpoonFeedDangerNotice({super.key, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.section),
+      decoration: BoxDecoration(
+        color: AppColors.dangerSubtle,
+        borderRadius: BorderRadius.circular(AppRadius.cell),
+      ),
+      child: Text(message, style: MobileType.body.style(AppColors.danger)),
+    );
+  }
+}
+
+/// Labeled text/password input styled with [AppTheme.mobile] tokens.
 class SpoonFeedTextField extends StatelessWidget {
   final String label;
   final String placeholder;
@@ -384,6 +211,10 @@ class SpoonFeedTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final Widget? suffixIcon;
   final String? errorText;
+  final String? helperText;
+  final bool compactLabel;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
 
   const SpoonFeedTextField({
     super.key,
@@ -394,67 +225,93 @@ class SpoonFeedTextField extends StatelessWidget {
     this.keyboardType,
     this.suffixIcon,
     this.errorText,
+    this.helperText,
+    this.compactLabel = false,
+    this.onChanged,
+    this.onSubmitted,
   });
 
   @override
   Widget build(BuildContext context) {
+    final labelStyle = (compactLabel
+            ? MobileType.metadataStrong
+            : MobileType.control)
+        .style();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: SpoonFeedTextStyles.inputLabel),
-        const SizedBox(height: SpoonFeedMetrics.spaceSm),
-        Container(
-          height: SpoonFeedMetrics.inputHeight,
-          decoration: BoxDecoration(
-            color: SpoonFeedColors.bgSurface,
-            borderRadius: BorderRadius.circular(SpoonFeedMetrics.radiusMd),
-            border: Border.all(
-              color: errorText != null
-                  ? SpoonFeedColors.bgDanger
-                  : SpoonFeedColors.borderDefault,
-              width: 1.5,
-            ),
-          ),
-          alignment: Alignment.centerLeft,
+        ExcludeSemantics(child: Text(label, style: labelStyle)),
+        const SizedBox(height: AppSpacing.gap),
+        Semantics(
+          label: label,
           child: TextField(
             controller: controller,
             obscureText: obscureText,
+            enableSuggestions: !obscureText,
+            autocorrect: !obscureText,
             keyboardType: keyboardType,
-            style: SpoonFeedTextStyles.inputText,
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+            style: MobileType.body.style(),
             decoration: InputDecoration(
               hintText: placeholder,
-              hintStyle: SpoonFeedTextStyles.inputPlaceholder,
-              border: InputBorder.none,
-              isDense: true,
+              hintStyle: MobileType.body.style(AppColors.textTertiary),
+              errorText: errorText,
+              filled: true,
+              fillColor: AppColors.bgSurface,
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: SpoonFeedMetrics.spaceLg,
-                vertical: 12,
+                horizontal: AppSpacing.section,
+                vertical: 14,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                borderSide: const BorderSide(
+                  color: AppColors.borderDefault,
+                  width: 1.5,
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                borderSide: const BorderSide(
+                  color: AppColors.borderBrand,
+                  width: 2,
+                ),
+              ),
+              errorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                borderSide: const BorderSide(
+                  color: AppColors.danger,
+                  width: 1.5,
+                ),
+              ),
+              focusedErrorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                borderSide: const BorderSide(
+                  color: AppColors.danger,
+                  width: 2,
+                ),
               ),
               suffixIcon: suffixIcon,
             ),
           ),
         ),
-        if (errorText != null) ...[
-          const SizedBox(height: 6),
-          Text(
-            errorText!,
-            style: SpoonFeedTextStyles.caption.copyWith(
-              color: SpoonFeedColors.textDanger,
-            ),
-          ),
+        if (helperText != null) ...[
+          const SizedBox(height: AppSpacing.gap),
+          Text(helperText!, style: MobileType.secondary.style(AppColors.textMuted)),
         ],
       ],
     );
   }
 }
 
-/// Tappable picker field matching Figma's white bordered box for Date of birth,
-/// Profile picture, Diet, and Allergies (MB29, MB30).
+/// Labeled read-only picker box (Date of birth, Profile picture).
 class SpoonFeedPickerField extends StatelessWidget {
   final String label;
   final String valueText;
   final bool isPlaceholder;
   final VoidCallback onTap;
+  final IconData? leadingIcon;
+  final bool centerLabel;
 
   const SpoonFeedPickerField({
     super.key,
@@ -462,6 +319,125 @@ class SpoonFeedPickerField extends StatelessWidget {
     required this.valueText,
     required this.onTap,
     this.isPlaceholder = false,
+    this.leadingIcon,
+    this.centerLabel = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: centerLabel
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          textAlign: centerLabel ? TextAlign.center : TextAlign.start,
+          style: MobileType.metadataStrong.style(),
+        ),
+        const SizedBox(height: AppSpacing.gap),
+        Material(
+          color: AppColors.bgSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.control),
+            side: const BorderSide(color: AppColors.borderDefault, width: 1.5),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.section,
+                ),
+                child: Row(
+                  children: [
+                    if (leadingIcon != null) ...[
+                      Icon(
+                        leadingIcon,
+                        size: AppDimensions.icon,
+                        color: AppColors.textTertiary,
+                      ),
+                      const SizedBox(width: AppSpacing.gap),
+                    ],
+                    Expanded(
+                      child: Text(
+                        valueText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: MobileType.body.style(
+                          isPlaceholder
+                              ? AppColors.textTertiary
+                              : AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Anchored bottom bar with vertically stacked [MobileAction] buttons used in
+/// Authentication flows (Login, Sign up Step 1, Account validation, Account created).
+class SpoonFeedStackedActions extends StatelessWidget {
+  final MobileAction primary;
+  final MobileAction? secondary;
+
+  const SpoonFeedStackedActions({
+    super.key,
+    required this.primary,
+    this.secondary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: AppColors.bgCanvas,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.margin,
+            AppSpacing.gap,
+            AppSpacing.margin,
+            AppSpacing.section + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Align(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppDimensions.maxActionWidth,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpacing.micro,
+                children: [primary, ?secondary],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Three-step progress indicator (`STEP X OF 3`) used in [RegisterPage].
+class SpoonFeedStepProgress extends StatelessWidget {
+  final int currentStep;
+  final int totalSteps;
+
+  const SpoonFeedStepProgress({
+    super.key,
+    required this.currentStep,
+    this.totalSteps = 3,
   });
 
   @override
@@ -469,115 +445,100 @@ class SpoonFeedPickerField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: SpoonFeedTextStyles.inputLabel),
-        const SizedBox(height: SpoonFeedMetrics.spaceSm),
-        Material(
-          color: SpoonFeedColors.bgSurface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(SpoonFeedMetrics.radiusMd),
-            side: const BorderSide(
-              color: SpoonFeedColors.borderDefault,
-              width: 1.5,
-            ),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(SpoonFeedMetrics.radiusMd),
-            child: Container(
-              height: SpoonFeedMetrics.inputHeight,
-              padding: const EdgeInsets.symmetric(
-                horizontal: SpoonFeedMetrics.spaceLg,
+        Text(
+          'STEP $currentStep OF $totalSteps',
+          style: MobileType.eyebrow.style(AppColors.textBrand),
+        ),
+        const SizedBox(height: AppSpacing.iconGap),
+        Row(
+          spacing: AppSpacing.iconGap,
+          children: [
+            for (var i = 1; i <= totalSteps; i++)
+              Expanded(
+                child: Container(
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: i <= currentStep
+                        ? AppColors.brand
+                        : AppColors.bgMuted,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
               ),
-              alignment: Alignment.centerLeft,
-              child: Text(
-                valueText,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: isPlaceholder
-                    ? SpoonFeedTextStyles.inputPlaceholder
-                    : SpoonFeedTextStyles.inputText,
-              ),
-            ),
-          ),
+          ],
         ),
       ],
     );
   }
 }
 
-/// Soft red notice box (`#FDECEC` / `#DC2626`) used on destructive/error states
-/// such as Delete Account (MB33) and inline API feedback.
-class SpoonFeedDangerNotice extends StatelessWidget {
-  final String message;
+/// Soft red outlined button used for `Delete account` on [AccountSettingsPage].
+class SpoonFeedDangerSubtleButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
 
-  const SpoonFeedDangerNotice({
+  const SpoonFeedDangerSubtleButton({
     super.key,
-    required this.message,
+    required this.label,
+    required this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      padding: const EdgeInsets.all(SpoonFeedMetrics.spaceLg),
-      decoration: BoxDecoration(
-        color: SpoonFeedColors.bgDangerSubtle,
-        borderRadius: BorderRadius.circular(SpoonFeedMetrics.radiusMd),
-      ),
-      child: Text(
-        message,
-        style: SpoonFeedTextStyles.bodySmall.copyWith(
-          color: SpoonFeedColors.textDanger,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.dangerSubtle,
+          foregroundColor: AppColors.danger,
+          disabledBackgroundColor: AppColors.bgSubtle,
+          disabledForegroundColor: AppColors.textMuted,
+          minimumSize: const Size(0, 48),
+          side: const BorderSide(color: AppColors.borderDefault, width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.control),
+          ),
+          textStyle: MobileType.control.style(AppColors.danger),
         ),
+        child: Text(label, textAlign: TextAlign.center),
       ),
     );
   }
 }
 
-/// Reusable confirmation dialog matching SpoonFeed's card styling for Log out,
-/// Remove photo, and Remove item actions.
+/// Reusable confirmation dialog backed by [showSpoonFeedDialog] and [SpoonFeedDialog].
 Future<bool> showSpoonFeedConfirmDialog(
   BuildContext context, {
   required String title,
   required String description,
   required String confirmLabel,
+  String cancelLabel = 'Cancel',
   bool isDanger = true,
 }) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      backgroundColor: SpoonFeedColors.bgSurface,
-      title: Text(title, style: SpoonFeedTextStyles.headingH3),
-      content: Text(description, style: SpoonFeedTextStyles.bodySmall),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: Text(
-            'Cancel',
-            style: SpoonFeedTextStyles.buttonLabel.copyWith(
-              color: SpoonFeedColors.textSecondary,
-            ),
-          ),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          style: TextButton.styleFrom(
-            backgroundColor:
-                isDanger ? SpoonFeedColors.bgDanger : SpoonFeedColors.bgBrand,
-            foregroundColor: SpoonFeedColors.textOnBrand,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(SpoonFeedMetrics.radiusSm),
-            ),
-          ),
-          child: Text(confirmLabel),
-        ),
-      ],
+  final result = await showSpoonFeedDialog<bool>(
+    context,
+    builder: (dialogContext) => SpoonFeedDialog(
+      title: title,
+      description: description,
+      secondary: MobileAction(
+        cancelLabel,
+        () => Navigator.of(dialogContext).pop(false),
+        style: MobileActionStyle.secondary,
+      ),
+      primary: MobileAction(
+        confirmLabel,
+        () => Navigator.of(dialogContext).pop(true),
+        style: isDanger
+            ? MobileActionStyle.destructive
+            : MobileActionStyle.primary,
+      ),
     ),
   );
   return result == true;
 }
 
-/// Displays a consistent SpoonFeed toast/snackbar feedback message.
+/// Displays a consistent SpoonFeed snackbar feedback message.
 void showSpoonFeedSnackBar(
   BuildContext context,
   String message, {
@@ -585,12 +546,14 @@ void showSpoonFeedSnackBar(
 }) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
-      content: Text(message),
-      backgroundColor:
-          isError ? SpoonFeedColors.bgDanger : SpoonFeedColors.bgFeature,
+      content: Text(
+        message,
+        style: MobileType.body.style(AppColors.textOnBrand),
+      ),
+      backgroundColor: isError ? AppColors.danger : AppColors.bgFeature,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(SpoonFeedMetrics.radiusMd),
+        borderRadius: BorderRadius.circular(AppRadius.control),
       ),
     ),
   );

@@ -2,21 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/spoonfed_theme.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/widgets/mobile_actions.dart';
+import '../../../core/widgets/mobile_feedback.dart';
+import '../../../core/widgets/mobile_layouts.dart';
 import '../models/history_item.dart';
 import '../services/profile_service.dart';
 import '../widgets/spoonfed_widgets.dart';
 
-/// MB31 (Viewing history), MB34 (Clear viewing history?), and MB35 (Empty history).
-/// Fetches recently viewed products from `/api/auth/history/` and supports
-/// deleting individual items or clearing all history.
 class ViewingHistoryPage extends StatefulWidget {
   final VoidCallback? onDiscoverProducts;
 
-  const ViewingHistoryPage({
-    super.key,
-    this.onDiscoverProducts,
-  });
+  const ViewingHistoryPage({super.key, this.onDiscoverProducts});
 
   @override
   State<ViewingHistoryPage> createState() => _ViewingHistoryPageState();
@@ -25,6 +23,7 @@ class ViewingHistoryPage extends StatefulWidget {
 class _ViewingHistoryPageState extends State<ViewingHistoryPage> {
   bool _isLoading = true;
   bool _isRemoving = false;
+  bool _isClearing = false;
   String? _errorMessage;
   List<HistoryItem> _items = const [];
   int? _selectedId;
@@ -97,97 +96,109 @@ class _ViewingHistoryPageState extends State<ViewingHistoryPage> {
     }
   }
 
-  Future<void> _openClearHistoryConfirmation() async {
-    final cleared = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const ClearHistoryPage()),
+  Future<void> _confirmAndClearHistory() async {
+    final confirmed = await showSpoonFeedConfirmDialog(
+      context,
+      title: 'Clear viewing history?',
+      description: 'Remove the products from your viewing history.',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Clear history',
+      isDanger: true,
     );
-    if (cleared == true && mounted) {
+    if (!confirmed || !mounted) return;
+
+    setState(() => _isClearing = true);
+    try {
+      final service = ProfileService(context.read<CookieRequest>());
+      await service.clearHistory();
+      if (!mounted) return;
       setState(() {
         _items = const [];
         _selectedId = null;
       });
+      showSpoonFeedSnackBar(context, 'History cleared successfully.');
+    } on ProfileApiException catch (e) {
+      if (!mounted) return;
+      showSpoonFeedSnackBar(context, e.message, isError: true);
+    } catch (_) {
+      if (!mounted) return;
+      showSpoonFeedSnackBar(context, 'Could not clear history.', isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isClearing = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return SpoonFeedSubScreenScaffold(
-      children: [
-        Text('Viewing history', style: SpoonFeedTextStyles.headingSerif),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        if (_isLoading)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 32),
-              child: CircularProgressIndicator(),
-            ),
-          )
-        else if (_errorMessage != null)
-          SpoonFeedDangerNotice(message: _errorMessage!)
-        else if (_items.isEmpty) ...[
-          // MB35 — Empty history state
-          Text(
-            'No recently viewed products',
-            style: SpoonFeedTextStyles.headingH3,
-          ),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-          Text(
-            'Products you open while logged in will appear here.',
-            style: SpoonFeedTextStyles.body,
-          ),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-          SpoonFeedButton(
-            label: 'Discover products',
-            variant: SpoonFeedButtonVariant.primary,
-            onPressed: () {
-              Navigator.of(context).pop();
-              widget.onDiscoverProducts?.call();
-            },
-          ),
-        ] else ...[
-          // MB31 — History items list + Remove / Clear actions
-          ..._items.map((item) {
-            final isSelected = item.id == _selectedId;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: SpoonFeedMetrics.spaceLg),
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius:
-                      BorderRadius.circular(SpoonFeedMetrics.radiusMd),
-                  border: isSelected && _items.length > 1
-                      ? Border.all(
-                          color: SpoonFeedColors.borderBrand,
-                          width: 1.5,
-                        )
-                      : null,
+    return SpoonFeedProfileTheme(
+      child: SpoonFeedSecondaryLayout(
+        title: 'Viewing history',
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: AppSpacing.margin),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_isLoading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: CircularProgressIndicator(color: AppColors.brand),
+                  ),
+                )
+              else if (_errorMessage != null)
+                SpoonFeedDangerNotice(message: _errorMessage!)
+              else if (_items.isEmpty) ...[
+                const SpoonFeedEmptyState(
+                  heading: 'No recently viewed products',
+                  description:
+                      'Products you open while logged in will appear here.',
                 ),
-                child: SpoonFeedListItem(
-                  title: item.productName,
-                  detail: item.subtitle,
-                  onTap: () => setState(() => _selectedId = item.id),
+                const SizedBox(height: AppSpacing.gap),
+                SizedBox(
+                  width: double.infinity,
+                  child: MobileAction('Discover products', () {
+                    Navigator.of(context).pop();
+                    widget.onDiscoverProducts?.call();
+                  }),
                 ),
-              ),
-            );
-          }),
-          SpoonFeedButton(
-            label: 'Remove history item',
-            variant: SpoonFeedButtonVariant.secondary,
-            isLoading: _isRemoving,
-            onPressed: _removeSelectedItem,
+              ] else ...[
+                ..._items.map((item) {
+                  final isSelected = item.id == _selectedId;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.gap),
+                    child: SpoonFeedListItem(
+                      title: item.productName,
+                      detail: item.subtitle,
+                      selected: isSelected && _items.length > 1,
+                      onTap: () => setState(() => _selectedId = item.id),
+                    ),
+                  );
+                }),
+                SpoonFeedActionRow(
+                  secondary: MobileAction(
+                    'Remove history item',
+                    (_isRemoving || _isClearing) ? null : _removeSelectedItem,
+                    style: MobileActionStyle.secondary,
+                  ),
+                  primary: MobileAction(
+                    'Clear history',
+                    (_isRemoving || _isClearing)
+                        ? null
+                        : _confirmAndClearHistory,
+                    style: MobileActionStyle.destructive,
+                  ),
+                ),
+              ],
+            ],
           ),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-          SpoonFeedButton(
-            label: 'Clear history',
-            variant: SpoonFeedButtonVariant.danger,
-            onPressed: _openClearHistoryConfirmation,
-          ),
-        ],
-      ],
+        ),
+      ),
     );
   }
 }
 
-/// MB34 — Clear viewing history confirmation screen (`/profiles/history/clear/`).
 class ClearHistoryPage extends StatefulWidget {
   const ClearHistoryPage({super.key});
 
@@ -226,32 +237,34 @@ class _ClearHistoryPageState extends State<ClearHistoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SpoonFeedSubScreenScaffold(
-      children: [
-        Text('Clear viewing history?', style: SpoonFeedTextStyles.headingSerif),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        Text(
-          'Remove the products from your viewing history.',
-          style: SpoonFeedTextStyles.body,
+    return SpoonFeedProfileTheme(
+      child: SpoonFeedSecondaryLayout(
+        title: 'Clear viewing history?',
+        action: SpoonFeedActionRow(
+          secondary: MobileAction(
+            'Cancel',
+            _isClearing ? null : () => Navigator.of(context).pop(false),
+            style: MobileActionStyle.secondary,
+          ),
+          primary: MobileAction(
+            'Clear history',
+            _isClearing ? null : _confirmClear,
+            style: MobileActionStyle.destructive,
+          ),
         ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        if (_errorMessage != null) ...[
-          SpoonFeedDangerNotice(message: _errorMessage!),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        ],
-        SpoonFeedButton(
-          label: 'Clear history',
-          variant: SpoonFeedButtonVariant.danger,
-          isLoading: _isClearing,
-          onPressed: _confirmClear,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Remove the products from your viewing history.'),
+              if (_errorMessage != null) ...[
+                const SizedBox(height: AppSpacing.gap),
+                SpoonFeedDangerNotice(message: _errorMessage!),
+              ],
+            ],
+          ),
         ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedButton(
-          label: 'Cancel',
-          variant: SpoonFeedButtonVariant.secondary,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
-      ],
+      ),
     );
   }
 }

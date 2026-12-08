@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/spoonfed_theme.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/widgets/mobile_actions.dart';
+import '../../../core/widgets/mobile_layouts.dart';
 import '../services/profile_service.dart';
 import '../widgets/spoonfed_widgets.dart';
 
-/// MB32 — Change password screen (`/password/`).
-/// Mirrors Django's `change_password_view` validation and session hash update.
 class ChangePasswordPage extends StatefulWidget {
   const ChangePasswordPage({super.key});
 
@@ -78,10 +79,11 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
 
   Widget _visibilityToggle(bool obscured, VoidCallback toggle) {
     return IconButton(
+      tooltip: obscured ? 'Show password' : 'Hide password',
       icon: Icon(
-        obscured ? Icons.visibility_off : Icons.visibility,
-        color: SpoonFeedColors.textSecondary,
-        size: 20,
+        obscured ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+        color: AppColors.textSecondary,
+        size: AppDimensions.icon,
       ),
       onPressed: toggle,
     );
@@ -89,60 +91,65 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SpoonFeedSubScreenScaffold(
-      children: [
-        Text('Change password', style: SpoonFeedTextStyles.headingSerif),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        if (_errorMessage != null) ...[
-          SpoonFeedDangerNotice(message: _errorMessage!),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        ],
-        SpoonFeedTextField(
-          label: 'Current password',
-          placeholder: '••••••••',
-          controller: _currentController,
-          obscureText: _obscureCurrent,
-          suffixIcon: _visibilityToggle(
-            _obscureCurrent,
-            () => setState(() => _obscureCurrent = !_obscureCurrent),
+    return SpoonFeedProfileTheme(
+      child: SpoonFeedSecondaryLayout(
+        title: 'Change password',
+        action: SpoonFeedActionRow(
+          secondary: MobileAction(
+            'Cancel',
+            _isSaving ? null : () => Navigator.of(context).pop(false),
+            style: MobileActionStyle.secondary,
+          ),
+          primary: MobileAction(
+            'Change password',
+            _isSaving ? null : _submit,
           ),
         ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedTextField(
-          label: 'New password',
-          placeholder: 'Enter a new password',
-          controller: _newController,
-          obscureText: _obscureNew,
-          suffixIcon: _visibilityToggle(
-            _obscureNew,
-            () => setState(() => _obscureNew = !_obscureNew),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: AppSpacing.section),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_errorMessage != null) ...[
+                SpoonFeedDangerNotice(message: _errorMessage!),
+                const SizedBox(height: AppSpacing.gap),
+              ],
+              SpoonFeedTextField(
+                label: 'Current password',
+                placeholder: '••••••••',
+                controller: _currentController,
+                obscureText: _obscureCurrent,
+                suffixIcon: _visibilityToggle(
+                  _obscureCurrent,
+                  () => setState(() => _obscureCurrent = !_obscureCurrent),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.gap),
+              SpoonFeedTextField(
+                label: 'New password',
+                placeholder: 'Enter a new password',
+                controller: _newController,
+                obscureText: _obscureNew,
+                suffixIcon: _visibilityToggle(
+                  _obscureNew,
+                  () => setState(() => _obscureNew = !_obscureNew),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.gap),
+              SpoonFeedTextField(
+                label: 'Confirm password',
+                placeholder: 'Repeat your password',
+                controller: _confirmController,
+                obscureText: _obscureConfirm,
+                suffixIcon: _visibilityToggle(
+                  _obscureConfirm,
+                  () => setState(() => _obscureConfirm = !_obscureConfirm),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedTextField(
-          label: 'Confirm new password',
-          placeholder: 'Repeat your new password',
-          controller: _confirmController,
-          obscureText: _obscureConfirm,
-          suffixIcon: _visibilityToggle(
-            _obscureConfirm,
-            () => setState(() => _obscureConfirm = !_obscureConfirm),
-          ),
-        ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedButton(
-          label: 'Change password',
-          variant: SpoonFeedButtonVariant.primary,
-          isLoading: _isSaving,
-          onPressed: _submit,
-        ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedButton(
-          label: 'Cancel',
-          variant: SpoonFeedButtonVariant.secondary,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
-      ],
+      ),
     );
   }
 }

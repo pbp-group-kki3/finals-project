@@ -5,23 +5,17 @@ import 'package:image_picker/image_picker.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/spoonfed_theme.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/widgets/mobile_actions.dart';
+import '../../../core/widgets/mobile_layouts.dart';
 import '../models/user_profile.dart';
 import '../services/profile_service.dart';
 import '../widgets/spoonfed_widgets.dart';
 
-/// MB29 — Edit account screen (`/profiles/edit/`).
-/// Mirrors Django's `AccountForm` + `profile_picture_delete` flow:
-/// - Full name, Date of birth (`YYYY-MM-DD`, capped at today), Domicile
-/// - Profile picture upload via `image_picker`
-/// - Remove photo confirmation & deletion (`MB50`)
 class EditAccountPage extends StatefulWidget {
   final UserProfile initialProfile;
 
-  const EditAccountPage({
-    super.key,
-    required this.initialProfile,
-  });
+  const EditAccountPage({super.key, required this.initialProfile});
 
   @override
   State<EditAccountPage> createState() => _EditAccountPageState();
@@ -105,7 +99,7 @@ class _EditAccountPageState extends State<EditAccountPage> {
     }
   }
 
-  /// Confirms (MB50) and removes the stored profile picture on Django.
+  /// Confirms and removes the stored profile picture on Django.
   Future<void> _removePhoto() async {
     if (_pickedImageBytes != null && _profile.profilePictureUrl == null) {
       setState(() {
@@ -117,10 +111,11 @@ class _EditAccountPageState extends State<EditAccountPage> {
 
     final confirmed = await showSpoonFeedConfirmDialog(
       context,
-      title: 'Remove your profile picture?',
-      description:
-          'Your account and other profile information will stay unchanged.',
-      confirmLabel: 'Remove',
+      title: 'Remove profile picture?',
+      description: 'Your profile will use the default avatar.',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Remove photo',
+      isDanger: true,
     );
     if (!confirmed || !mounted) return;
 
@@ -185,108 +180,78 @@ class _EditAccountPageState extends State<EditAccountPage> {
     }
   }
 
-  Widget _buildAvatarPreview() {
-    final resolvedUrl =
-        ProfileService.resolveMediaUrl(_profile.profilePictureUrl);
-    ImageProvider? imageProvider;
-    if (_pickedImageBytes != null) {
-      imageProvider = MemoryImage(_pickedImageBytes!);
-    } else if (resolvedUrl != null) {
-      imageProvider = NetworkImage(resolvedUrl);
-    }
-
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 28,
-          backgroundColor: SpoonFeedColors.bgBrandSubtle,
-          backgroundImage: imageProvider,
-          child: imageProvider == null
-              ? Text(
-                  _profile.initial,
-                  style: SpoonFeedTextStyles.title.copyWith(
-                    color: SpoonFeedColors.textBrand,
-                    fontSize: 20,
-                  ),
-                )
-              : null,
-        ),
-        const SizedBox(width: SpoonFeedMetrics.spaceMd),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(_profile.username, style: SpoonFeedTextStyles.title),
-              Text(_profile.email, style: SpoonFeedTextStyles.bodySmall),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final hasPhoto =
         _pickedImageBytes != null || _profile.profilePictureUrl != null;
 
-    return SpoonFeedSubScreenScaffold(
-      onBack: () => Navigator.of(context).pop(_profile),
-      children: [
-        Text('Edit account', style: SpoonFeedTextStyles.headingSerif),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        _buildAvatarPreview(),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        if (_errorMessage != null) ...[
-          SpoonFeedDangerNotice(message: _errorMessage!),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        ],
-        SpoonFeedTextField(
-          label: 'Full name',
-          placeholder: 'Sasa',
-          controller: _fullNameController,
+    return SpoonFeedProfileTheme(
+      child: SpoonFeedSecondaryLayout(
+        title: 'Edit account',
+        onBack: () => Navigator.of(context).pop(_profile),
+        action: SpoonFeedActionRow(
+          secondary: MobileAction(
+            'Cancel',
+            _isSaving ? null : () => Navigator.of(context).pop(_profile),
+            style: MobileActionStyle.secondary,
+          ),
+          primary: MobileAction(
+            'Save changes',
+            _isSaving ? null : _saveChanges,
+          ),
         ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedPickerField(
-          label: 'Date of birth',
-          valueText: _dateOfBirth.isNotEmpty ? _dateOfBirth : 'Choose a date',
-          isPlaceholder: _dateOfBirth.isEmpty,
-          onTap: _pickDateOfBirth,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: AppSpacing.section),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_errorMessage != null) ...[
+                SpoonFeedDangerNotice(message: _errorMessage!),
+                const SizedBox(height: AppSpacing.gap),
+              ],
+              SpoonFeedTextField(
+                label: 'Full name',
+                placeholder: 'Sasa',
+                controller: _fullNameController,
+                compactLabel: true,
+              ),
+              const SizedBox(height: AppSpacing.gap),
+              SpoonFeedPickerField(
+                label: 'Date of birth',
+                valueText: _dateOfBirth.isNotEmpty
+                    ? _dateOfBirth
+                    : 'Choose a date',
+                isPlaceholder: _dateOfBirth.isEmpty,
+                onTap: _pickDateOfBirth,
+              ),
+              const SizedBox(height: AppSpacing.gap),
+              SpoonFeedTextField(
+                label: 'Domicile',
+                placeholder: 'Jakarta',
+                controller: _domicileController,
+                compactLabel: true,
+              ),
+              const SizedBox(height: AppSpacing.gap),
+              SpoonFeedPickerField(
+                label: 'Profile picture',
+                valueText: _pickedImageName ?? 'Choose an image',
+                isPlaceholder: _pickedImageName == null,
+                leadingIcon: Icons.file_upload_outlined,
+                onTap: _pickImage,
+              ),
+              const SizedBox(height: AppSpacing.gap),
+              SizedBox(
+                width: double.infinity,
+                child: MobileAction(
+                  'Remove photo',
+                  hasPhoto && !_isRemovingPhoto ? _removePhoto : null,
+                  style: MobileActionStyle.secondary,
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedTextField(
-          label: 'Domicile',
-          placeholder: 'Jakarta',
-          controller: _domicileController,
-        ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedPickerField(
-          label: 'Profile picture',
-          valueText: _pickedImageName ?? 'Choose an image',
-          isPlaceholder: _pickedImageName == null,
-          onTap: _pickImage,
-        ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedButton(
-          label: 'Remove photo',
-          variant: SpoonFeedButtonVariant.secondary,
-          isLoading: _isRemovingPhoto,
-          onPressed: hasPhoto ? _removePhoto : null,
-        ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedButton(
-          label: 'Save changes',
-          variant: SpoonFeedButtonVariant.primary,
-          isLoading: _isSaving,
-          onPressed: _saveChanges,
-        ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedButton(
-          label: 'Cancel',
-          variant: SpoonFeedButtonVariant.secondary,
-          onPressed: () => Navigator.of(context).pop(_profile),
-        ),
-      ],
+      ),
     );
   }
 }

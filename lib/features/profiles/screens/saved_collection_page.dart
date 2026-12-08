@@ -2,24 +2,32 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/spoonfed_theme.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/mobile_actions.dart';
+import '../../../core/widgets/mobile_feedback.dart';
+import '../../../core/widgets/mobile_layouts.dart';
 import '../models/saved_item.dart';
 import '../services/profile_service.dart';
 import '../widgets/spoonfed_widgets.dart';
 
-/// MB27 — Saved collection screen (`/profiles/saved/`).
-/// Fetches favorites, comparisons, saved meals, and saved articles from
-/// Django's `/api/auth/saved/?category=...` endpoint and supports filtering (MB65)
-/// as well as viewing/removing saved items.
 class SavedCollectionPage extends StatefulWidget {
-  const SavedCollectionPage({super.key});
+  final String initialCategory;
+  final VoidCallback? onDiscoverProducts;
+
+  const SavedCollectionPage({
+    super.key,
+    this.initialCategory = 'all',
+    this.onDiscoverProducts,
+  });
 
   @override
   State<SavedCollectionPage> createState() => _SavedCollectionPageState();
 }
 
 class _SavedCollectionPageState extends State<SavedCollectionPage> {
-  String _selectedCategory = 'all';
+  late String _selectedCategory;
   bool _isLoading = true;
   String? _errorMessage;
   List<SavedItem> _items = const [];
@@ -27,6 +35,7 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
   @override
   void initState() {
     super.initState();
+    _selectedCategory = widget.initialCategory;
     _loadSavedItems();
   }
 
@@ -46,9 +55,7 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
       setState(() => _errorMessage = e.message);
     } catch (_) {
       if (!mounted) return;
-      setState(
-        () => _errorMessage = 'Could not load your saved collection.',
-      );
+      setState(() => _errorMessage = 'Could not load your saved collection.');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -56,103 +63,30 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
     }
   }
 
-  /// Opens the MB65 category filter modal (`All · Products · Comparisons · Articles · Meals`).
-  Future<void> _openFilterSheet() async {
-    final chosen = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: SpoonFeedColors.bgSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(SpoonFeedMetrics.radiusLg),
-        ),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(SpoonFeedMetrics.spaceXl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Filter saved items', style: SpoonFeedTextStyles.headingH3),
-                const SizedBox(height: SpoonFeedMetrics.spaceMd),
-                ...SavedCategory.allCategories.map((category) {
-                  final active = category.key == _selectedCategory;
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      category.label,
-                      style: SpoonFeedTextStyles.title.copyWith(
-                        color: active
-                            ? SpoonFeedColors.textBrand
-                            : SpoonFeedColors.textPrimary,
-                      ),
-                    ),
-                    trailing: active
-                        ? const Icon(
-                            Icons.check,
-                            color: SpoonFeedColors.textBrand,
-                          )
-                        : null,
-                    onTap: () => Navigator.of(sheetContext).pop(category.key),
-                  );
-                }),
-              ],
-            ),
-          ),
-        );
-      },
+  Future<void> _openCategories() async {
+    final chosen = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const SavedCategoriesPage()),
     );
-
-    if (chosen != null && chosen != _selectedCategory) {
+    if (chosen != null && chosen != _selectedCategory && mounted) {
       setState(() => _selectedCategory = chosen);
       _loadSavedItems();
     }
   }
 
-  Future<void> _openItemActions(SavedItem item) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: SpoonFeedColors.bgSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(SpoonFeedMetrics.radiusLg),
-        ),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(SpoonFeedMetrics.spaceXl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(item.title, style: SpoonFeedTextStyles.headingH3),
-                const SizedBox(height: SpoonFeedMetrics.spaceSm),
-                Text(item.subtitle, style: SpoonFeedTextStyles.bodySmall),
-                const SizedBox(height: SpoonFeedMetrics.spaceLg),
-                if (item.id != null)
-                  SpoonFeedButton(
-                    label: 'Remove from saved',
-                    variant: SpoonFeedButtonVariant.danger,
-                    onPressed: () async {
-                      Navigator.of(sheetContext).pop();
-                      await _removeItem(item);
-                    },
-                  ),
-                if (item.id != null)
-                  const SizedBox(height: SpoonFeedMetrics.spaceMd),
-                SpoonFeedButton(
-                  label: 'Close',
-                  variant: SpoonFeedButtonVariant.secondary,
-                  onPressed: () => Navigator.of(sheetContext).pop(),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+  Future<void> _confirmRemoveItem(SavedItem item) async {
+    if (item.id == null) return;
+    final itemLabel = item.itemType.isNotEmpty ? item.itemType : 'item';
+    final confirmed = await showSpoonFeedConfirmDialog(
+      context,
+      title: 'Remove saved $itemLabel?',
+      description: 'Remove this item from your saved collection?',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Remove $itemLabel',
+      isDanger: true,
     );
+    if (!confirmed || !mounted) return;
+
+    await _removeItem(item);
   }
 
   Future<void> _removeItem(SavedItem item) async {
@@ -180,53 +114,152 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
     }
   }
 
+  (String, String) _emptyCopyFor(String category) => switch (category) {
+    'product' => (
+      'No saved products',
+      'Your saved products will appear here.',
+    ),
+    'comparison' => (
+      'No saved comparisons',
+      'Save a comparison to find it here.',
+    ),
+    'article' => ('No saved articles', 'Save an article to find it here.'),
+    'meal' => ('No saved meals', 'Save a meal to find it here.'),
+    _ => (
+      'No saved items yet',
+      'Items you bookmark across SpoonFeed will appear here.',
+    ),
+  };
+
   @override
   Widget build(BuildContext context) {
-    final filterDetail = _selectedCategory == 'all'
-        ? 'All · Products · Comparisons · Articles · Meals'
-        : 'Showing: ${SavedCategory.labelFor(_selectedCategory)} (tap to change)';
+    final isAll = _selectedCategory == 'all';
+    final title = isAll
+        ? 'Saved collection'
+        : SavedCategory.labelFor(_selectedCategory);
+    final (emptyHeading, emptyDescription) = _emptyCopyFor(_selectedCategory);
 
-    return SpoonFeedSubScreenScaffold(
-      children: [
-        Text('Saved collection', style: SpoonFeedTextStyles.headingSerif),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedListItem(
-          title: 'Filter saved items',
-          detail: filterDetail,
-          onTap: _openFilterSheet,
+    return SpoonFeedProfileTheme(
+      child: SpoonFeedSecondaryLayout(
+        title: title,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: AppSpacing.margin),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (isAll) ...[
+                SpoonFeedListItem(
+                  title: 'Filter saved items',
+                  detail: 'All · Products · Comparisons · Articles · Meals',
+                  onTap: _openCategories,
+                ),
+                const SizedBox(height: AppSpacing.gap),
+              ] else if (!_isLoading &&
+                  _errorMessage == null &&
+                  _items.isNotEmpty) ...[
+                Text(
+                  'SAVED COLLECTION',
+                  style: MobileType.eyebrow.style(AppColors.textBrand),
+                ),
+                const SizedBox(height: AppSpacing.gap),
+              ],
+              if (_isLoading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: CircularProgressIndicator(color: AppColors.brand),
+                  ),
+                )
+              else if (_errorMessage != null)
+                SpoonFeedDangerNotice(message: _errorMessage!)
+              else if (_items.isEmpty) ...[
+                SpoonFeedEmptyState(
+                  heading: emptyHeading,
+                  description: emptyDescription,
+                ),
+                if (!isAll) ...[
+                  const SizedBox(height: AppSpacing.gap),
+                  if (widget.onDiscoverProducts != null) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: MobileAction('Discover products', () {
+                        Navigator.of(context).pop();
+                        widget.onDiscoverProducts?.call();
+                      }),
+                    ),
+                    const SizedBox(height: AppSpacing.gap),
+                  ],
+                  SizedBox(
+                    width: double.infinity,
+                    child: MobileAction(
+                      'All categories',
+                      _openCategories,
+                      style: MobileActionStyle.secondary,
+                    ),
+                  ),
+                ],
+              ] else ...[
+                ..._items.map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.gap),
+                    child: SpoonFeedListItem(
+                      title: item.title,
+                      detail: item.subtitle,
+                      onTap: () => _confirmRemoveItem(item),
+                    ),
+                  ),
+                ),
+                if (!isAll)
+                  SizedBox(
+                    width: double.infinity,
+                    child: MobileAction(
+                      'All categories',
+                      _openCategories,
+                      style: MobileActionStyle.secondary,
+                    ),
+                  ),
+              ],
+            ],
+          ),
         ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        if (_isLoading)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 32),
-              child: CircularProgressIndicator(),
-            ),
-          )
-        else if (_errorMessage != null)
-          SpoonFeedDangerNotice(message: _errorMessage!)
-        else if (_items.isEmpty) ...[
-          Text(
-            'No saved items yet',
-            style: SpoonFeedTextStyles.headingH3,
+      ),
+    );
+  }
+}
+
+/// Category picker screen matching Figma `Saved / Categories` (`1147:12531`).
+class SavedCategoriesPage extends StatelessWidget {
+  const SavedCategoriesPage({super.key});
+
+  static const _categories = [
+    ('all', 'All', 'Four categories'),
+    ('product', 'Products', 'Favorite products'),
+    ('comparison', 'Comparisons', 'Named product lineups'),
+    ('article', 'Articles', 'Saved articles'),
+    ('meal', 'Meals', 'Saved recipes'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return SpoonFeedProfileTheme(
+      child: SpoonFeedSecondaryLayout(
+        title: 'Saved categories',
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: AppSpacing.margin),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.gap,
+            children: [
+              for (final (key, title, subtitle) in _categories)
+                SpoonFeedListItem(
+                  title: title,
+                  detail: subtitle,
+                  onTap: () => Navigator.of(context).pop(key),
+                ),
+            ],
           ),
-          const SizedBox(height: SpoonFeedMetrics.spaceSm),
-          Text(
-            'Items you bookmark across SpoonFeed will appear here.',
-            style: SpoonFeedTextStyles.body,
-          ),
-        ] else
-          ..._items.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: SpoonFeedMetrics.spaceLg),
-              child: SpoonFeedListItem(
-                title: item.title,
-                detail: item.subtitle,
-                onTap: () => _openItemActions(item),
-              ),
-            ),
-          ),
-      ],
+        ),
+      ),
     );
   }
 }

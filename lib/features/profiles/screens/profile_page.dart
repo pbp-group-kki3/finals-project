@@ -2,39 +2,33 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/spoonfed_theme.dart';
+import '../../../core/responsive/responsive_layout.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/mobile_feedback.dart';
 import '../models/user_profile.dart';
 import '../services/profile_service.dart';
 import '../widgets/spoonfed_widgets.dart';
-import 'change_password_page.dart';
-import 'delete_account_page.dart';
+import 'account_settings_page.dart';
 import 'edit_account_page.dart';
 import 'login_page.dart';
 import 'preferences_page.dart';
+import 'register_page.dart';
 import 'saved_collection_page.dart';
 import 'viewing_history_page.dart';
 
-/// MB28 — Profile hub screen (`/profiles/`).
-/// Checks the user's `CookieRequest` session:
-/// - If logged out: shows `LoginPage` (with registration flow).
-/// - If logged in: displays the Figma `My profile` layout with the dark-green
-///   `ACCOUNT` hero card, 4 navigation cards (`Edit account`, `Food preferences`,
-///   `Saved collection`, `Viewing history`), and 3 action buttons (`Change password`,
-///   `Delete account`, `Log out`).
 class ProfilePage extends StatefulWidget {
   final VoidCallback? onNavigateToDiscover;
 
-  const ProfilePage({
-    super.key,
-    this.onNavigateToDiscover,
-  });
+  const ProfilePage({super.key, this.onNavigateToDiscover});
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  bool _isLoading = true;
+  bool _isLoading = false;
   bool _isLoggingOut = false;
   UserProfile? _profile;
   String? _errorMessage;
@@ -42,15 +36,23 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
-    _loadSessionAndProfile();
+    final request = context.read<CookieRequest>();
+    if (request.initialized && !request.loggedIn) {
+      _isLoading = false;
+      _profile = null;
+    } else {
+      _loadSessionAndProfile(showSpinner: request.initialized && request.loggedIn);
+    }
   }
 
-  /// Verifies the stored session cookie and fetches `UserProfile` if active.
-  Future<void> _loadSessionAndProfile() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  /// Verifies the stored session cookie and fetches [UserProfile] if active.
+  Future<void> _loadSessionAndProfile({bool showSpinner = true}) async {
+    if (showSpinner && mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     final request = context.read<CookieRequest>();
     final service = ProfileService(request);
@@ -61,15 +63,21 @@ class _ProfilePageState extends State<ProfilePage> {
         if (!mounted) return;
         setState(() {
           _profile = null;
+          _errorMessage = null;
           _isLoading = false;
         });
         return;
+      }
+
+      if (mounted && !_isLoading) {
+        setState(() => _isLoading = true);
       }
 
       final profile = await service.fetchProfile();
       if (!mounted) return;
       setState(() {
         _profile = profile;
+        _errorMessage = null;
         _isLoading = false;
       });
     } on ProfileApiException catch (e) {
@@ -90,6 +98,29 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _openLogin() async {
+    final loggedIn = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => LoginPage(
+          subtitle: 'Log in to view your profile, preferences and saved items.',
+          onLoginSuccess: () => _loadSessionAndProfile(),
+        ),
+      ),
+    );
+    if (loggedIn == true && mounted) {
+      await _loadSessionAndProfile();
+    }
+  }
+
+  Future<void> _openRegister() async {
+    final registered = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const RegisterPage()),
+    );
+    if (registered == true && mounted) {
+      await _openLogin();
+    }
+  }
+
   Future<void> _openEditAccount(UserProfile profile) async {
     final updated = await Navigator.of(context).push<UserProfile>(
       MaterialPageRoute(
@@ -104,7 +135,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _openPreferences(UserProfile profile) async {
     final updated = await Navigator.of(context).push<UserProfile>(
       MaterialPageRoute(
-        builder: (_) => PreferencesPage(initialProfile: profile),
+        builder: (_) => PreferencesViewPage(initialProfile: profile),
       ),
     );
     if (updated != null && mounted) {
@@ -112,46 +143,49 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Future<void> _openSavedCollection() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const SavedCollectionPage()),
+  Future<void> _openAccountSettings(UserProfile profile) async {
+    final result = await Navigator.of(context).push<AccountSettingsResult>(
+      MaterialPageRoute(
+        builder: (_) => AccountSettingsPage(initialProfile: profile),
+      ),
     );
+    if (!mounted || result == null) return;
+    if (result.accountDeleted) {
+      setState(() {
+        _profile = null;
+        _errorMessage = null;
+      });
+    } else if (result.updatedProfile != null) {
+      setState(() => _profile = result.updatedProfile);
+    }
   }
 
-  Future<void> _openViewingHistory() async {
+  Future<void> _openSavedCollection({String initialCategory = 'all'}) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => ViewingHistoryPage(
+        builder: (_) => SavedCollectionPage(
+          initialCategory: initialCategory,
           onDiscoverProducts: widget.onNavigateToDiscover,
         ),
       ),
     );
   }
 
-  Future<void> _openChangePassword() async {
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const ChangePasswordPage()),
+  Future<void> _openViewingHistory() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ViewingHistoryPage(onDiscoverProducts: widget.onNavigateToDiscover),
+      ),
     );
   }
 
-  Future<void> _openDeleteAccount() async {
-    final deleted = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const DeleteAccountPage()),
-    );
-    if (deleted == true && mounted) {
-      setState(() {
-        _profile = null;
-        _errorMessage = null;
-      });
-    }
-  }
-
-  /// MB63 — Confirms and logs out of the active Django session.
   Future<void> _confirmAndLogout() async {
     final confirmed = await showSpoonFeedConfirmDialog(
       context,
-      title: 'Log out?',
-      description: 'You can log in again whenever you need.',
+      title: 'Log out of SpoonFeed?',
+      description: 'Your saved collection will be here when you log in again.',
+      cancelLabel: 'Stay logged in',
       confirmLabel: 'Log out',
       isDanger: false,
     );
@@ -181,134 +215,269 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  /// Dark-green `#1F3527` ACCOUNT summary card from Figma MB28.
-  Widget _buildAccountHeroCard(UserProfile profile) {
-    final pictureUrl = ProfileService.resolveMediaUrl(profile.profilePictureUrl);
+  Widget _buildIdentityCard(UserProfile profile) {
+    final pictureUrl = ProfileService.resolveMediaUrl(
+      profile.profilePictureUrl,
+    );
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(SpoonFeedMetrics.spaceXl),
+      padding: const EdgeInsets.all(AppSpacing.section),
       decoration: BoxDecoration(
-        color: SpoonFeedColors.bgFeature,
-        borderRadius: BorderRadius.circular(SpoonFeedMetrics.radiusLg),
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(AppRadius.control),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          CircleAvatar(
+            radius: 32,
+            backgroundColor: AppColors.brandLight,
+            backgroundImage: pictureUrl != null
+                ? NetworkImage(pictureUrl)
+                : null,
+            child: pictureUrl == null
+                ? Text(
+                    profile.initial,
+                    style: MobileType.editorialDisplay.style(
+                      AppColors.textPrimary,
+                    ),
+                  )
+                : null,
+          ),
+          const SizedBox(width: AppSpacing.inset),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('ACCOUNT', style: SpoonFeedTextStyles.overline),
-                const SizedBox(height: SpoonFeedMetrics.spaceSm),
-                Text(
-                  profile.displayName,
-                  style: SpoonFeedTextStyles.headingSerifOnFeature,
-                ),
-                const SizedBox(height: SpoonFeedMetrics.spaceSm),
+                Text(profile.displayName, style: MobileType.title.style()),
+                const SizedBox(height: AppSpacing.micro),
                 Text(
                   profile.heroSubtitle,
-                  style: SpoonFeedTextStyles.bodySmall.copyWith(
-                    color: SpoonFeedColors.textOnFeatureMuted,
+                  style: MobileType.secondary.style(AppColors.textMuted),
+                ),
+                const SizedBox(height: AppSpacing.micro),
+                InkWell(
+                  onTap: () => _openEditAccount(profile),
+                  borderRadius: BorderRadius.circular(AppRadius.cell),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.edit_outlined,
+                          size: 14,
+                          color: AppColors.textBrand,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Edit profile',
+                          style: MobileType.control.style(AppColors.textBrand),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          if (pictureUrl != null) ...[
-            const SizedBox(width: SpoonFeedMetrics.spaceMd),
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: SpoonFeedColors.bgBrandSubtle,
-              backgroundImage: NetworkImage(pictureUrl),
-            ),
-          ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildGuestView(double gutter) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 116),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Profile', style: MobileType.page.style()),
+          const SizedBox(height: AppSpacing.inset),
+          if (_errorMessage != null) ...[
+            SpoonFeedDangerNotice(message: _errorMessage!),
+            const SizedBox(height: AppSpacing.inset),
+          ],
+          SpoonFeedAuthenticationRequired(
+            icon: AppIcons.profile,
+            heading: 'Make SpoonFeed yours',
+            description:
+                'Log in to save your favorites, manage your preferences, and keep track of your healthier choices.',
+            onLogin: _openLogin,
+            onSignUp: _openRegister,
+          ),
+          const SizedBox(height: AppSpacing.inset),
+          const SpoonFeedFooter(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAuthenticatedView(UserProfile profile, double gutter) {
+    return RefreshIndicator(
+      onRefresh: _loadSessionAndProfile,
+      color: AppColors.brand,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(gutter, AppSpacing.section, gutter, 116),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('My profile', style: MobileType.page.style()),
+            const SizedBox(height: AppSpacing.gap),
+            _buildIdentityCard(profile),
+            const SizedBox(height: AppSpacing.gap),
+            SizedBox(
+              height: AppDimensions.touch,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Your collection',
+                      style: MobileType.metadataStrong.style(
+                        AppColors.textBrand,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => _openSavedCollection(initialCategory: 'all'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.textBrand,
+                      minimumSize: const Size(0, AppDimensions.touch),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.gap,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: MobileType.control.style(AppColors.textBrand),
+                    ),
+                    child: const Text('View all'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.gap),
+            SpoonFeedGroupedMenuCard(
+              entries: [
+                SpoonFeedMenuEntry(
+                  icon: AppIcons.bookmark,
+                  label: 'Saved products',
+                  onTap: () =>
+                      _openSavedCollection(initialCategory: 'product'),
+                ),
+                SpoonFeedMenuEntry(
+                  icon: Icons.bar_chart_rounded,
+                  label: 'Saved comparisons',
+                  onTap: () =>
+                      _openSavedCollection(initialCategory: 'comparison'),
+                ),
+                SpoonFeedMenuEntry(
+                  icon: Icons.restaurant_menu,
+                  label: 'Saved recipes',
+                  onTap: () => _openSavedCollection(initialCategory: 'meal'),
+                ),
+                SpoonFeedMenuEntry(
+                  icon: Icons.article_outlined,
+                  label: 'Saved articles',
+                  onTap: () =>
+                      _openSavedCollection(initialCategory: 'article'),
+                ),
+                SpoonFeedMenuEntry(
+                  icon: AppIcons.history,
+                  label: 'Viewing history',
+                  onTap: _openViewingHistory,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.gap),
+            SizedBox(
+              height: 24,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  'Preferences & settings',
+                  style: MobileType.metadataStrong.style(AppColors.textBrand),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.gap),
+            SpoonFeedGroupedMenuCard(
+              entries: [
+                SpoonFeedMenuEntry(
+                  icon: AppIcons.filter,
+                  label: 'Dietary preferences',
+                  onTap: () => _openPreferences(profile),
+                ),
+                SpoonFeedMenuEntry(
+                  icon: AppIcons.settings,
+                  label: 'Account settings',
+                  onTap: () => _openAccountSettings(profile),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.gap),
+            InkWell(
+              onTap: _isLoggingOut ? null : _confirmAndLogout,
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppDimensions.touch),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.inset,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        AppIcons.logout,
+                        size: AppDimensions.icon,
+                        color: AppColors.danger,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Log out',
+                        style: MobileType.control.style(AppColors.danger),
+                      ),
+                      if (_isLoggingOut) ...[
+                        const SizedBox(width: AppSpacing.gap),
+                        const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.danger,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.gap),
+            const SpoonFeedFooter(),
+          ],
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (_profile == null) {
-      return Column(
-        children: [
-          if (_errorMessage != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                SpoonFeedMetrics.spaceXl,
-                SpoonFeedMetrics.spaceLg,
-                SpoonFeedMetrics.spaceXl,
-                0,
-              ),
-              child: SpoonFeedDangerNotice(message: _errorMessage!),
-            ),
-          Expanded(
-            child: LoginPage(onLoginSuccess: _loadSessionAndProfile),
-          ),
-        ],
-      );
-    }
-
-    final profile = _profile!;
-    return RefreshIndicator(
-      onRefresh: _loadSessionAndProfile,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(SpoonFeedMetrics.spaceXl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('My profile', style: SpoonFeedTextStyles.headingSerif),
-            const SizedBox(height: SpoonFeedMetrics.spaceLg),
-            _buildAccountHeroCard(profile),
-            const SizedBox(height: SpoonFeedMetrics.spaceLg),
-            SpoonFeedListItem(
-              title: 'Edit account',
-              detail: 'Photo, full name, birth date and domicile',
-              onTap: () => _openEditAccount(profile),
-            ),
-            const SizedBox(height: SpoonFeedMetrics.spaceLg),
-            SpoonFeedListItem(
-              title: 'Food preferences',
-              detail: 'Diet, allergies and calorie target',
-              onTap: () => _openPreferences(profile),
-            ),
-            const SizedBox(height: SpoonFeedMetrics.spaceLg),
-            SpoonFeedListItem(
-              title: 'Saved collection',
-              detail: 'Products, recipes, plans, articles and comparisons',
-              onTap: _openSavedCollection,
-            ),
-            const SizedBox(height: SpoonFeedMetrics.spaceLg),
-            SpoonFeedListItem(
-              title: 'Viewing history',
-              detail: 'Products you recently opened',
-              onTap: _openViewingHistory,
-            ),
-            const SizedBox(height: SpoonFeedMetrics.spaceLg),
-            SpoonFeedButton(
-              label: 'Change password',
-              variant: SpoonFeedButtonVariant.secondary,
-              onPressed: _openChangePassword,
-            ),
-            const SizedBox(height: SpoonFeedMetrics.spaceLg),
-            SpoonFeedButton(
-              label: 'Delete account',
-              variant: SpoonFeedButtonVariant.secondary,
-              onPressed: _openDeleteAccount,
-            ),
-            const SizedBox(height: SpoonFeedMetrics.spaceLg),
-            SpoonFeedButton(
-              label: 'Log out',
-              variant: SpoonFeedButtonVariant.secondary,
-              isLoading: _isLoggingOut,
-              onPressed: _confirmAndLogout,
-            ),
-          ],
+    return SpoonFeedProfileTheme(
+      child: ColoredBox(
+        color: AppColors.bgCanvas,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final gutter = AppBreakpoint.fromWidth(box.maxWidth).gutter;
+            if (_isLoading) {
+              return const Center(
+                child: CircularProgressIndicator(color: AppColors.brand),
+              );
+            }
+            if (_profile == null) {
+              return _buildGuestView(gutter);
+            }
+            return _buildAuthenticatedView(_profile!, gutter);
+          },
         ),
       ),
     );

@@ -1,16 +1,20 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/spoonfed_theme.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/mobile_actions.dart';
+import '../../../core/widgets/mobile_chips.dart';
+import '../../../core/widgets/mobile_layouts.dart';
 import '../models/user_profile.dart';
 import '../services/profile_service.dart';
 import '../widgets/spoonfed_widgets.dart';
 
-/// Multi-step account registration screen ported from Django's
-/// `profiles/views.py` (`register_view`) and `templates/profiles/register.html`:
-/// - Step 1: Account credentials (`username`, `email`, `password`, `password2`)
-/// - Step 2: Dietary preferences (`diet` & `allergies` chips)
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
 
@@ -28,10 +32,13 @@ class _RegisterPageState extends State<RegisterPage> {
   final Set<String> _selectedAllergies = {};
 
   int _step = 1;
+  bool _accountCreated = false;
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _isSubmitting = false;
   String? _errorMessage;
+  Uint8List? _pickedImageBytes;
+  String? _pickedImageName;
 
   @override
   void dispose() {
@@ -42,8 +49,6 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
-  /// Validates Step 1 locally (mirroring Django's `SignupForm`) before
-  /// advancing to dietary preferences.
   void _continueToStep2() {
     final username = _usernameController.text.trim();
     final email = _emailController.text.trim();
@@ -52,6 +57,13 @@ class _RegisterPageState extends State<RegisterPage> {
 
     if (username.isEmpty) {
       setState(() => _errorMessage = 'Username is required.');
+      return;
+    }
+    if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(username)) {
+      setState(
+        () =>
+            _errorMessage = 'Username may only contain letters, numbers and _.',
+      );
       return;
     }
     if (email.isEmpty || !email.contains('@')) {
@@ -75,6 +87,50 @@ class _RegisterPageState extends State<RegisterPage> {
     });
   }
 
+  void _skipPreferences() {
+    setState(() {
+      _selectedDiets.clear();
+      _selectedAllergies.clear();
+      _errorMessage = null;
+      _step = 3;
+    });
+  }
+
+  Future<void> _pickImage() async {
+    if (_isSubmitting) return;
+    try {
+      final picker = ImagePicker();
+      final file = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        imageQuality: 85,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _pickedImageBytes = bytes;
+        _pickedImageName = file.name.isNotEmpty ? file.name : 'avatar.jpg';
+        _errorMessage = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      showSpoonFeedSnackBar(
+        context,
+        'Unable to open image picker on this device.',
+        isError: true,
+      );
+    }
+  }
+
+  void _clearImage() {
+    if (_isSubmitting) return;
+    setState(() {
+      _pickedImageBytes = null;
+      _pickedImageName = null;
+    });
+  }
+
   Future<void> _submitRegistration() async {
     setState(() {
       _isSubmitting = true;
@@ -90,17 +146,19 @@ class _RegisterPageState extends State<RegisterPage> {
         password2: _confirmPasswordController.text,
         diet: _selectedDiets.toList(),
         allergies: _selectedAllergies.toList(),
+        profilePictureBytes: _pickedImageBytes,
+        profilePictureFilename: _pickedImageName,
       );
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      setState(() => _accountCreated = true);
     } on ProfileApiException catch (e) {
       if (!mounted) return;
       setState(() {
         _errorMessage = e.message;
-        // Return to Step 1 if the server rejected credentials/email.
-        if (e.message.toLowerCase().contains('username') ||
-            e.message.toLowerCase().contains('email') ||
-            e.message.toLowerCase().contains('password')) {
+        final lower = e.message.toLowerCase();
+        if (lower.contains('username') ||
+            lower.contains('email') ||
+            lower.contains('password')) {
           _step = 1;
         }
       });
@@ -116,167 +174,276 @@ class _RegisterPageState extends State<RegisterPage> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return SpoonFeedSubScreenScaffold(
-      onBack: () {
-        if (_step == 2) {
-          setState(() => _step = 1);
-        } else {
-          Navigator.of(context).pop(false);
-        }
-      },
-      children: [
-        Text(
-          _step == 1 ? 'Create account' : 'Your preferences',
-          style: SpoonFeedTextStyles.headingSerif,
-        ),
-        const SizedBox(height: SpoonFeedMetrics.spaceSm),
-        Text(
-          _step == 1
-              ? 'Step 1 of 2 · Account credentials'
-              : 'Step 2 of 2 · Diet & allergy preferences (optional)',
-          style: SpoonFeedTextStyles.bodySmall,
-        ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        if (_errorMessage != null) ...[
-          SpoonFeedDangerNotice(message: _errorMessage!),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
+  void _handleBack() {
+    if (_isSubmitting) return;
+    if (_accountCreated) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    if (_step > 1) {
+      setState(() {
+        _errorMessage = null;
+        _step -= 1;
+      });
+    } else {
+      Navigator.of(context).pop(false);
+    }
+  }
+
+  Widget _buildBottomBar() {
+    if (_accountCreated) {
+      return SpoonFeedWorkflowActions(
+        primary: MobileAction('Log in', () => Navigator.of(context).pop(true)),
+      );
+    }
+
+    switch (_step) {
+      case 1:
+        return SpoonFeedStackedActions(
+          primary: MobileAction('Continue', _continueToStep2),
+          secondary: MobileAction(
+            'Log in',
+            () => Navigator.of(context).pop(false),
+            style: MobileActionStyle.secondary,
+          ),
+        );
+      case 2:
+        return SpoonFeedWorkflowActions(
+          secondary: MobileAction(
+            'Skip for now',
+            _skipPreferences,
+            style: MobileActionStyle.secondary,
+          ),
+          primary: MobileAction(
+            'Continue',
+            () => setState(() {
+              _errorMessage = null;
+              _step = 3;
+            }),
+          ),
+        );
+      default:
+        return SpoonFeedWorkflowActions(
+          primary: MobileAction(
+            _isSubmitting ? 'Creating account...' : 'Create account',
+            _isSubmitting ? null : _submitRegistration,
+          ),
+        );
+    }
+  }
+
+  Widget _buildStepBody() {
+    if (_accountCreated) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Account created', style: MobileType.editorialHeading.style()),
+          const SizedBox(height: AppSpacing.gap),
+          Text(
+            'Log in with your new account.',
+            style: MobileType.body.style(AppColors.textSecondary),
+          ),
         ],
-        if (_step == 1) ...[
+      );
+    }
+
+    if (_step == 1) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SpoonFeedStepProgress(currentStep: 1),
+          const SizedBox(height: AppSpacing.gap),
+          Text('Create an account', style: MobileType.editorialHeading.style()),
+          const SizedBox(height: AppSpacing.gap),
+          if (_errorMessage != null) ...[
+            SpoonFeedDangerNotice(message: _errorMessage!),
+            const SizedBox(height: AppSpacing.gap),
+          ],
           SpoonFeedTextField(
             label: 'Username',
-            placeholder: 'Choose a username',
+            placeholder: 'username',
             controller: _usernameController,
+            helperText: 'Letters, numbers and _ only',
           ),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
+          const SizedBox(height: AppSpacing.gap),
           SpoonFeedTextField(
             label: 'Email',
-            placeholder: 'you@example.com',
+            placeholder: 'name@example.com',
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
           ),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
+          const SizedBox(height: AppSpacing.gap),
           SpoonFeedTextField(
             label: 'Password',
-            placeholder: 'At least 8 characters',
+            placeholder: '••••••••',
             controller: _passwordController,
             obscureText: _obscurePassword,
+            helperText: 'At least 8 characters',
             suffixIcon: IconButton(
+              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
               icon: Icon(
-                _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                color: SpoonFeedColors.textSecondary,
-                size: 20,
+                _obscurePassword
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                color: AppColors.textSecondary,
+                size: AppDimensions.icon,
               ),
               onPressed: () =>
                   setState(() => _obscurePassword = !_obscurePassword),
             ),
           ),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
+          const SizedBox(height: AppSpacing.gap),
           SpoonFeedTextField(
             label: 'Confirm password',
-            placeholder: 'Repeat your password',
+            placeholder: '••••••••',
             controller: _confirmPasswordController,
             obscureText: _obscureConfirm,
             suffixIcon: IconButton(
+              tooltip: _obscureConfirm ? 'Show password' : 'Hide password',
               icon: Icon(
-                _obscureConfirm ? Icons.visibility_off : Icons.visibility,
-                color: SpoonFeedColors.textSecondary,
-                size: 20,
+                _obscureConfirm
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                color: AppColors.textSecondary,
+                size: AppDimensions.icon,
               ),
               onPressed: () =>
                   setState(() => _obscureConfirm = !_obscureConfirm),
             ),
           ),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-          SpoonFeedButton(
-            label: 'Continue',
-            variant: SpoonFeedButtonVariant.primary,
-            onPressed: _continueToStep2,
+        ],
+      );
+    }
+
+    if (_step == 2) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SpoonFeedStepProgress(currentStep: 2),
+          const SizedBox(height: AppSpacing.gap),
+          Text('Make it yours', style: MobileType.editorialHeading.style()),
+          const SizedBox(height: AppSpacing.gap),
+          Text('Diet and allergies', style: MobileType.control.style()),
+          const SizedBox(height: AppSpacing.micro),
+          Text(
+            'Optional. Used to flag products and filter meal plans. You can change this later in your profile.',
+            style: MobileType.metadata.style(AppColors.textMuted),
           ),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-          SpoonFeedButton(
-            label: 'Cancel',
-            variant: SpoonFeedButtonVariant.secondary,
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-        ] else ...[
-          Text('Diet', style: SpoonFeedTextStyles.inputLabel),
-          const SizedBox(height: SpoonFeedMetrics.spaceSm),
-          Wrap(
-            spacing: SpoonFeedMetrics.spaceSm,
-            runSpacing: SpoonFeedMetrics.spaceSm,
+          const SizedBox(height: AppSpacing.gap),
+          Text('Diet', style: MobileType.metadata.style(AppColors.textMuted)),
+          const SizedBox(height: AppSpacing.gap),
+          SpoonFeedChipGroup(
             children: UserProfile.defaultDiets.map((choice) {
               final selected = _selectedDiets.contains(choice.value);
-              return FilterChip(
-                label: Text(choice.label),
+              return SpoonFeedChip(
+                label: choice.label,
+                dense: true,
                 selected: selected,
-                selectedColor: SpoonFeedColors.bgBrandSubtle,
-                checkmarkColor: SpoonFeedColors.textBrand,
-                backgroundColor: SpoonFeedColors.bgSurface,
-                side: BorderSide(
-                  color: selected
-                      ? SpoonFeedColors.borderBrand
-                      : SpoonFeedColors.borderDefault,
-                ),
-                onSelected: (value) {
+                onPressed: () {
                   setState(() {
-                    if (value) {
-                      _selectedDiets.add(choice.value);
-                    } else {
+                    if (selected) {
                       _selectedDiets.remove(choice.value);
+                    } else {
+                      _selectedDiets.add(choice.value);
                     }
                   });
                 },
               );
             }).toList(),
           ),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-          Text('Allergies', style: SpoonFeedTextStyles.inputLabel),
-          const SizedBox(height: SpoonFeedMetrics.spaceSm),
-          Wrap(
-            spacing: SpoonFeedMetrics.spaceSm,
-            runSpacing: SpoonFeedMetrics.spaceSm,
+          const SizedBox(height: AppSpacing.gap),
+          Text(
+            'Allergies',
+            style: MobileType.metadata.style(AppColors.textMuted),
+          ),
+          const SizedBox(height: AppSpacing.gap),
+          SpoonFeedChipGroup(
             children: UserProfile.defaultAllergies.map((choice) {
               final selected = _selectedAllergies.contains(choice.value);
-              return FilterChip(
-                label: Text(choice.label),
+              return SpoonFeedChip(
+                label: choice.label,
+                dense: true,
                 selected: selected,
-                selectedColor: SpoonFeedColors.bgBrandSubtle,
-                checkmarkColor: SpoonFeedColors.textBrand,
-                backgroundColor: SpoonFeedColors.bgSurface,
-                side: BorderSide(
-                  color: selected
-                      ? SpoonFeedColors.borderBrand
-                      : SpoonFeedColors.borderDefault,
-                ),
-                onSelected: (value) {
+                onPressed: () {
                   setState(() {
-                    if (value) {
-                      _selectedAllergies.add(choice.value);
-                    } else {
+                    if (selected) {
                       _selectedAllergies.remove(choice.value);
+                    } else {
+                      _selectedAllergies.add(choice.value);
                     }
                   });
                 },
               );
             }).toList(),
           ),
-          const SizedBox(height: SpoonFeedMetrics.spaceXl),
-          SpoonFeedButton(
-            label: 'Create account',
-            variant: SpoonFeedButtonVariant.primary,
-            isLoading: _isSubmitting,
-            onPressed: _submitRegistration,
-          ),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-          SpoonFeedButton(
-            label: 'Back',
-            variant: SpoonFeedButtonVariant.secondary,
-            onPressed: () => setState(() => _step = 1),
-          ),
         ],
+      );
+    }
+
+    final hasPhoto = _pickedImageBytes != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SpoonFeedStepProgress(currentStep: 3),
+        const SizedBox(height: AppSpacing.gap),
+        Text("You're all set!", style: MobileType.editorialHeading.style()),
+        const SizedBox(height: AppSpacing.gap),
+        Text(
+          'Add a photo or finish creating your account.',
+          style: MobileType.body.style(AppColors.textSecondary),
+        ),
+        const SizedBox(height: AppSpacing.gap),
+        if (_errorMessage != null) ...[
+          SpoonFeedDangerNotice(message: _errorMessage!),
+          const SizedBox(height: AppSpacing.gap),
+        ],
+        Center(
+          child: CircleAvatar(
+            radius: 38,
+            backgroundColor: AppColors.brandLight,
+            backgroundImage: hasPhoto ? MemoryImage(_pickedImageBytes!) : null,
+            child: hasPhoto
+                ? null
+                : const Icon(Icons.person, size: 42, color: AppColors.brand),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.gap),
+        if (hasPhoto) ...[
+          Center(
+            child: TextButton(
+              onPressed: _isSubmitting ? null : _clearImage,
+              child: Text(
+                'Remove image',
+                style: MobileType.metadata.style(AppColors.textSecondary),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.gap),
+        ],
+        SpoonFeedPickerField(
+          label: 'Profile picture (optional)',
+          valueText: hasPhoto ? 'Change selected image' : 'Choose an image',
+          isPlaceholder: true,
+          leadingIcon: Icons.file_upload_outlined,
+          centerLabel: hasPhoto,
+          onTap: _pickImage,
+        ),
       ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SpoonFeedProfileTheme(
+      child: Scaffold(
+        backgroundColor: AppColors.bgCanvas,
+        bottomNavigationBar: _buildBottomBar(),
+        body: SpoonFeedAuthLayout(
+          supportingText: 'Healthy & Sustainable\nLiving, Made Easy.',
+          onBack: _handleBack,
+          child: _buildStepBody(),
+        ),
+      ),
     );
   }
 }

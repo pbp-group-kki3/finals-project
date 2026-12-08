@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/spoonfed_theme.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/widgets/mobile_actions.dart';
+import '../../../core/widgets/mobile_layouts.dart';
 import '../services/profile_service.dart';
 import '../widgets/spoonfed_widgets.dart';
 
-/// MB33 — Delete account screen (`/profiles/delete/`).
-/// Displays the subtle red permanent-action warning card and deletes the
-/// authenticated user + profile via `/api/auth/profile/delete/`.
 class DeleteAccountPage extends StatefulWidget {
   const DeleteAccountPage({super.key});
 
@@ -47,32 +46,37 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SpoonFeedSubScreenScaffold(
-      children: [
-        Text('Delete your account?', style: SpoonFeedTextStyles.headingSerif),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        const SpoonFeedDangerNotice(
-          message:
-              'Deleting your account removes your profile and saved data. This action is permanent.',
+    return SpoonFeedProfileTheme(
+      child: SpoonFeedSecondaryLayout(
+        title: 'Delete your account?',
+        action: SpoonFeedActionRow(
+          secondary: MobileAction(
+            'Keep account',
+            _isDeleting ? null : () => Navigator.of(context).pop(false),
+            style: MobileActionStyle.secondary,
+          ),
+          primary: MobileAction(
+            'Delete account',
+            _isDeleting ? null : _deleteAccount,
+            style: MobileActionStyle.destructive,
+          ),
         ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        if (_errorMessage != null) ...[
-          SpoonFeedDangerNotice(message: _errorMessage!),
-          const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        ],
-        SpoonFeedButton(
-          label: 'Delete account',
-          variant: SpoonFeedButtonVariant.danger,
-          isLoading: _isDeleting,
-          onPressed: _deleteAccount,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SpoonFeedDangerNotice(
+                message:
+                    'Deleting your account removes your profile and saved data. This action is permanent.',
+              ),
+              if (_errorMessage != null) ...[
+                const SizedBox(height: AppSpacing.gap),
+                SpoonFeedDangerNotice(message: _errorMessage!),
+              ],
+            ],
+          ),
         ),
-        const SizedBox(height: SpoonFeedMetrics.spaceLg),
-        SpoonFeedButton(
-          label: 'Keep account',
-          variant: SpoonFeedButtonVariant.secondary,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
-      ],
+      ),
     );
   }
 }
