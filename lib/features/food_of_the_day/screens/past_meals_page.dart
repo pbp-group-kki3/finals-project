@@ -5,10 +5,10 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/mobile_feedback.dart';
 import '../../../core/widgets/mobile_layouts.dart';
 import '../models/past_meal_item.dart';
 import '../services/food_of_the_day_service.dart';
-import '../widgets/empty_state_card.dart';
 import '../widgets/figma_buttons.dart';
 import 'recipe_detail_page.dart';
 
@@ -110,9 +110,9 @@ class _PastMealsPageState extends State<PastMealsPage> {
               padding: const EdgeInsets.only(bottom: 32),
               children: [
                 if (meals.isEmpty)
-                  const EmptyStateCard(
-                    title: 'No past meals yet',
-                    message:
+                  const SpoonFeedEmptyState(
+                    heading: 'No past meals yet',
+                    description:
                         'Featured meals will appear here as they become available.',
                   )
                 else

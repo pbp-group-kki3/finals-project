@@ -10,9 +10,9 @@ import 'package:spoonfed_mobile/features/food_of_the_day/models/past_meal_item.d
 import 'package:spoonfed_mobile/features/food_of_the_day/models/recipe_detail.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/models/saved_meal.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/screens/food_of_the_day_page.dart';
+import 'package:spoonfed_mobile/features/food_of_the_day/screens/past_meals_page.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/screens/saved_meal_page.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/widgets/comment_section.dart';
-import 'package:spoonfed_mobile/features/food_of_the_day/widgets/empty_state_card.dart';
 
 void main() {
   testWidgets('Shell preserves four primary and two secondary destinations', (
@@ -90,21 +90,19 @@ void main() {
     expect(posted, 'Great pasta!');
   });
 
-  testWidgets('EmptyStateCard renders title and message', (tester) async {
+  testWidgets('PastMealsPage renders shared SpoonFeedEmptyState when empty', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(
-          body: EmptyStateCard(
-            title: 'No featured recipe today',
-            message: 'You can still browse the recipe collection.',
-          ),
-        ),
+        home: PastMealsPage(initialPastMeals: []),
       ),
     );
+    await tester.pumpAndSettle();
 
-    expect(find.text('No featured recipe today'), findsOneWidget);
+    expect(find.text('No past meals yet'), findsOneWidget);
     expect(
-      find.text('You can still browse the recipe collection.'),
+      find.text('Featured meals will appear here as they become available.'),
       findsOneWidget,
     );
   });

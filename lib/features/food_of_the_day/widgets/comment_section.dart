@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/mobile_actions.dart';
+import '../../../core/widgets/mobile_feedback.dart';
+import '../../../core/widgets/mobile_search.dart';
 import '../models/meal_comment.dart';
-import 'empty_state_card.dart';
 
 /// Comments section with inline composer matching Figma `03 — Food of the Day` (`1147:11196`).
 class CommentSection extends StatefulWidget {
@@ -87,84 +89,50 @@ class _CommentSectionState extends State<CommentSection> {
         const SizedBox(height: AppSpacing.gap),
 
         // Inline Comment Composer matching Figma `1412:22128` (`h=44`, `gap=6`)
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: AppDimensions.touch,
-                child: TextField(
-                  controller: _controller,
-                  focusNode: _focusNode,
-                  maxLines: 1,
-                  maxLength: 1000,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) {
-                    if (canPost) _handleSubmit();
-                  },
-                  style: MobileType.body.style(AppColors.textPrimary),
-                  decoration: InputDecoration(
-                    hintText: 'Share your thoughts…',
-                    hintStyle: MobileType.body.style(AppColors.textMuted),
-                    filled: true,
-                    fillColor: AppColors.bgSurface,
-                    counterText: '',
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 12,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                        color: AppColors.borderDefault,
-                        width: 1,
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                        color: AppColors.borderBrand,
-                        width: 1.5,
-                      ),
-                    ),
+        SpoonFeedInlineAction(
+          input: SizedBox(
+            height: AppDimensions.touch,
+            child: TextField(
+              controller: _controller,
+              focusNode: _focusNode,
+              maxLines: 1,
+              maxLength: 1000,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) {
+                if (canPost) _handleSubmit();
+              },
+              style: MobileType.body.style(AppColors.textPrimary),
+              decoration: InputDecoration(
+                hintText: 'Share your thoughts…',
+                hintStyle: MobileType.body.style(AppColors.textMuted),
+                filled: true,
+                fillColor: AppColors.bgSurface,
+                counterText: '',
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 12,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(
+                    color: AppColors.borderDefault,
+                    width: 1,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(
+                    color: AppColors.borderBrand,
+                    width: 1.5,
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: AppSpacing.iconGap),
-            SizedBox(
-              width: 60,
-              height: AppDimensions.touch,
-              child: Material(
-                color: canPost ? AppColors.brand : AppColors.bgSubtle,
-                borderRadius: BorderRadius.circular(AppRadius.control),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: canPost ? _handleSubmit : null,
-                  child: Center(
-                    child: widget.isSubmitting
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.textOnBrand,
-                            ),
-                          )
-                        : Text(
-                            'Post',
-                            style: MobileType.control
-                                .style(
-                                  canPost
-                                      ? AppColors.textOnBrand
-                                      : AppColors.textMuted,
-                                )
-                                .copyWith(fontSize: 14, height: 20 / 14),
-                          ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
+          action: MobileAction(
+            widget.isSubmitting ? '...' : 'Post',
+            canPost ? _handleSubmit : null,
+          ),
         ),
 
         if (_inlineError != null) ...[
@@ -177,9 +145,9 @@ class _CommentSectionState extends State<CommentSection> {
         const SizedBox(height: AppSpacing.gap),
 
         if (widget.comments.isEmpty)
-          const EmptyStateCard(
-            title: 'No comments yet',
-            message: 'Share a thought about this recipe.',
+          const SpoonFeedEmptyState(
+            heading: 'No comments yet',
+            description: 'Share a thought about this recipe.',
           )
         else
           ListView.separated(
@@ -245,25 +213,24 @@ class _CommentSectionState extends State<CommentSection> {
   }
 
   void _confirmDelete(BuildContext context, int commentId) {
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Delete comment'),
-        content: const Text('Are you sure you want to delete your comment?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogCtx);
-              widget.onDeleteComment?.call(commentId);
-            },
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: const Text('Delete'),
-          ),
-        ],
+    showSpoonFeedDialog<void>(
+      context,
+      builder: (dialogCtx) => SpoonFeedDialog(
+        title: 'Delete comment',
+        description: 'Are you sure you want to delete your comment?',
+        primary: MobileAction(
+          'Delete',
+          () {
+            Navigator.pop(dialogCtx);
+            widget.onDeleteComment?.call(commentId);
+          },
+          style: MobileActionStyle.destructive,
+        ),
+        secondary: MobileAction(
+          'Cancel',
+          () => Navigator.pop(dialogCtx),
+          style: MobileActionStyle.secondary,
+        ),
       ),
     );
   }
