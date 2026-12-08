@@ -135,11 +135,6 @@ class _SavedMealPageState extends State<SavedMealPage> {
             const SizedBox(height: AppSpacing.gap),
 
             SpoonFeedSecondaryButton(
-              label: 'Back to saved',
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            const SizedBox(height: AppSpacing.gap),
-            SpoonFeedSecondaryButton(
               label: 'Remove from saved',
               isLoading: _isRemoving,
               onPressed: _confirmAndRemove,
