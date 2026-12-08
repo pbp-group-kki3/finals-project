@@ -1,7 +1,16 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:pbp_django_auth/pbp_django_auth.dart';
+import 'package:spoonfed_mobile/features/main/models/product.dart';
+import 'package:spoonfed_mobile/features/main/providers/discover_provider.dart';
+import 'package:spoonfed_mobile/features/main/services/product_service.dart';
+import 'package:spoonfed_mobile/features/comparison/data/discovery_comparison_product.dart';
+import 'package:spoonfed_mobile/features/main/widgets/product_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 import 'package:spoonfed_mobile/core/theme/app_theme.dart';
+import 'package:spoonfed_mobile/features/main/screens/product_detail_page.dart';
 import 'package:spoonfed_mobile/core/widgets/mobile_controls.dart';
 import 'package:spoonfed_mobile/features/comparison/controllers/comparison_controller.dart';
 import 'package:spoonfed_mobile/features/comparison/data/comparison_fixtures.dart';
@@ -18,8 +27,123 @@ ComparisonController lineup(int count) {
   return store;
 }
 
-Widget host(Widget child) => MaterialApp(theme: AppTheme.mobile, home: child);
+Widget host(Widget child, {bool member = true}) =>
+    Provider<CookieRequest>.value(
+      value: CookieRequest()..loggedIn = member,
+      child: MaterialApp(theme: AppTheme.mobile, home: child),
+    );
+
+class _FavoriteService extends ProductService {
+  _FavoriteService() : super(CookieRequest()..loggedIn = true);
+  final reply = Completer<ProductResult<bool>>();
+  @override
+  Future<ProductResult<bool>> toggleFavorite(Product product) => reply.future;
+}
+
 void main() {
+  testWidgets(
+    'Delete and Details backgrounds align inside the card action row',
+    (t) async {
+      await t.pumpWidget(host(ComparisonPage(controller: lineup(2))));
+      final details = find.byType(ProductDetailsButton).first;
+      final green = t.getRect(
+        find.descendant(of: details, matching: find.byType(Material)).first,
+      );
+      final remove = find.byTooltip('Remove Ultra Milk Low Fat');
+      final stack = find
+          .ancestor(of: remove, matching: find.byType(Stack))
+          .first;
+      final gray = t.getRect(
+        find.descendant(of: stack, matching: find.byType(DecoratedBox)).first,
+      );
+      expect(green.height, 36);
+      expect(gray.top, green.top);
+      expect(gray.bottom, green.bottom);
+      expect(t.getSize(remove), const Size(44, 44));
+    },
+  );
+  testWidgets('Guest dismissal preserves the heart, bookmark, and comparison', (
+    t,
+  ) async {
+    final c = lineup(2);
+    await t.pumpWidget(host(ComparisonPage(controller: c), member: false));
+    await t.tap(find.byType(ProductDetailsButton).first);
+    await t.pumpAndSettle();
+    await t.tap(find.byIcon(Icons.favorite_border));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Log in to save products to your favorites.'),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Not now'));
+    await t.pumpAndSettle();
+    expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+    await t.tap(find.byTooltip('Close product details'));
+    await t.pumpAndSettle();
+    await t.tap(find.byIcon(Icons.bookmark_border));
+    await t.pumpAndSettle();
+    expect(find.text('Log in to continue'), findsOneWidget);
+    await t.tap(find.text('Not now'));
+    await t.pumpAndSettle();
+    expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
+    expect(c.saved, isEmpty);
+    expect(c.selected, fixtureProducts.take(2));
+  });
+
+  testWidgets('Member heart waits for Discovery to confirm the favorite', (
+    t,
+  ) async {
+    final service = _FavoriteService();
+    final p = Product.fromJson({'barcode': '00123', 'name': 'Milk'});
+    final discovery = DiscoverProvider(service)..products = [p];
+    final c = ComparisonController()
+      ..add(DiscoveryComparisonProduct.fromProduct(p)!)
+      ..add(fixtureProducts.first);
+    await t.pumpWidget(
+      ChangeNotifierProvider<DiscoverProvider>.value(
+        value: discovery,
+        child: host(ComparisonPage(controller: c)),
+      ),
+    );
+    await t.tap(find.byType(ProductDetailsButton).first);
+    await t.pumpAndSettle();
+    await t.tap(find.byIcon(Icons.favorite_border));
+    await t.pump();
+    expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+    service.reply.complete(const ProductResult.ok(true));
+    await t.pumpAndSettle();
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(discovery.products.single.isFavorite, isTrue);
+  });
+  testWidgets(
+    'Details opens the tapped product and closes back to the same lineup',
+    (t) async {
+      final controller = lineup(3);
+      await t.pumpWidget(host(ComparisonPage(controller: controller)));
+      await t.tap(find.text('Details').at(1));
+      await t.pumpAndSettle();
+      final dialog = find.byType(Dialog);
+      expect(
+        find.descendant(of: dialog, matching: find.byType(ProductDetailBody)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.text(fixtureProducts[1].name),
+        ),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.text('60 kcal')),
+        findsOneWidget,
+      );
+      await t.tap(find.byTooltip('Close product details'));
+      await t.pumpAndSettle();
+      expect(dialog, findsNothing);
+      expect(controller.selected, orderedEquals(fixtureProducts));
+    },
+  );
   test('Selection limits, duplicate identity and saved snapshots', () {
     final c = lineup(1);
     expect(c.add(fixtureProducts.first), SelectionResult.alreadySelected);
@@ -171,7 +295,7 @@ void main() {
       h.jumpTo(100);
       v.jumpTo(120);
       await t.pump();
-      await t.tap(find.text('Save comparison'));
+      await t.tap(find.byTooltip('Save comparison'));
       await t.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.byType(ComparisonPage), findsOneWidget);
@@ -304,7 +428,7 @@ void main() {
     (t) async {
       final c = lineup(2);
       await t.pumpWidget(host(ComparisonPage(controller: c)));
-      await t.tap(find.text('Save comparison'));
+      await t.tap(find.byTooltip('Save comparison'));
       await t.pumpAndSettle();
       final submit = find.widgetWithText(FilledButton, 'Save');
       await t.tap(submit);
@@ -321,7 +445,7 @@ void main() {
       );
       await t.tap(submit);
       await t.pumpAndSettle();
-      expect(find.text('Saved'), findsOneWidget);
+      expect(find.byTooltip('Saved comparison'), findsOneWidget);
       expect(c.saved.single.name, 'Breakfast');
       await t.pumpWidget(const SizedBox());
       await t.pumpWidget(host(SavedComparisonsPage(controller: c)));
@@ -371,13 +495,17 @@ void main() {
             onRequestAuthentication: () => requested = 'login',
             onBack: () => requested = 'back',
           ),
+          member: false,
         ),
       );
       await t.tap(find.text('Details').first);
       expect(requested, 'ultra');
       await t.tap(find.text('Add product'));
       expect(requested, 'add');
-      await t.tap(find.text('Save comparison'));
+      await t.tap(find.byTooltip('Save comparison'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Log in'));
+      await t.pumpAndSettle();
       expect(requested, 'login');
       expect(c.saved, isEmpty);
       await t.tap(find.byTooltip('Remove Ultra Milk Low Fat'));
