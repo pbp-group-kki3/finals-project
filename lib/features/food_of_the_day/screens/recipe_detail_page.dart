@@ -5,17 +5,17 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/mobile_actions.dart';
 import '../../../core/widgets/mobile_layouts.dart';
 import '../models/meal_of_the_day.dart';
 import '../services/food_of_the_day_service.dart';
+import '../widgets/comment_section.dart';
 import '../widgets/figma_buttons.dart';
-import '../widgets/nutrition_panel.dart';
 import '../widgets/ingredients_panel.dart';
 import '../widgets/instructions_panel.dart';
-import '../widgets/comment_section.dart';
-import 'comment_posted_page.dart';
+import '../widgets/nutrition_panel.dart';
 
-/// Recipe detail and community discussion screen matching Figma `Reference For Mobile` (`1147:11196`).
+/// Recipe detail & inline discussion matching Figma `03 — Food of the Day` (`1147:11196`).
 class RecipeDetailPage extends StatefulWidget {
   final int mealId;
   final MealOfTheDay? initialMeal;
@@ -49,7 +49,11 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     setState(() {
       _mealFuture = service.fetchMealDetail(widget.mealId).then((result) {
         if (result.success && result.data != null) {
-          _currentMeal = result.data;
+          if (mounted) {
+            setState(() => _currentMeal = result.data);
+          } else {
+            _currentMeal = result.data;
+          }
           return result.data!;
         }
         throw Exception(result.message ?? 'Failed to load meal details.');
@@ -113,13 +117,11 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
         final updated = List.of(_currentMeal!.comments)..insert(0, newComment);
         _currentMeal = _currentMeal!.copyWith(comments: updated);
       });
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => CommentPostedPage(
-            recipeTitle: _currentMeal!.recipe?.title ?? 'Featured meal',
-            comment: newComment,
-          ),
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Comment posted!'),
+          backgroundColor: AppColors.brand,
+          duration: Duration(seconds: 2),
         ),
       );
     } else {
@@ -178,10 +180,20 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final meal = _currentMeal;
+    final title = meal?.recipe?.title ?? 'Featured meal';
+
     return Theme(
       data: AppTheme.mobile,
       child: SpoonFeedSecondaryLayout(
-        title: _currentMeal?.recipe?.title ?? 'Featured meal',
+        title: title,
+        titleAction: meal == null
+            ? null
+            : SpoonFeedCollectionButton.favorite(
+                selected: meal.isSaved,
+                label: meal.isSaved ? 'Remove saved meal' : 'Save meal',
+                onPressed: _isSaving ? null : _handleToggleSave,
+              ),
         child: FutureBuilder<MealOfTheDay>(
           future: _mealFuture,
           initialData: widget.initialMeal,
@@ -210,9 +222,9 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
               );
             }
 
-            final meal = _currentMeal ?? snapshot.data!;
-            final recipe = meal.recipe;
-            final metaLine = _buildMetaLine(meal);
+            final activeMeal = _currentMeal ?? snapshot.data!;
+            final recipe = activeMeal.recipe;
+            final metaLine = _buildMetaLine(activeMeal);
 
             return RefreshIndicator(
               color: AppColors.brand,
@@ -234,20 +246,6 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                     const SizedBox(height: AppSpacing.gap),
                   ],
 
-                  if (meal.isSaved)
-                    SpoonFeedSecondaryButton(
-                      label: 'Saved meal · Tap to remove',
-                      isLoading: _isSaving,
-                      onPressed: _handleToggleSave,
-                    )
-                  else
-                    SpoonFeedPrimaryButton(
-                      label: 'Save meal',
-                      isLoading: _isSaving,
-                      onPressed: _handleToggleSave,
-                    ),
-                  const SizedBox(height: AppSpacing.gap),
-
                   if (recipe != null) ...[
                     Text(
                       'Ingredients and nutrition',
@@ -266,7 +264,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                   ],
 
                   CommentSection(
-                    comments: meal.comments,
+                    comments: activeMeal.comments,
                     onPostComment: _handlePostComment,
                     onDeleteComment: _handleDeleteComment,
                     isSubmitting: _isSubmittingComment,
