@@ -10,13 +10,14 @@ import '../../../core/widgets/mobile_controls.dart';
 import '../models/meal_of_the_day.dart';
 import '../models/past_meal_item.dart';
 import '../services/food_of_the_day_service.dart';
-import '../widgets/meal_hero_card.dart';
+import '../widgets/empty_state_card.dart';
 import '../widgets/figma_buttons.dart';
-import 'recipe_detail_page.dart';
+import '../widgets/meal_favorite_button.dart';
+import '../widgets/meal_hero_card.dart';
 import 'past_meals_page.dart';
-import 'saved_meals_list_page.dart';
+import 'recipe_detail_page.dart';
 
-/// Landing screen for Food of the Day matching Figma `Reference For Mobile` (`1147:11170`).
+/// Landing screen matching Figma `03 — Food of the Day` (`1147:11170` & `1421:33821`).
 class FoodOfTheDayPage extends StatefulWidget {
   final VoidCallback? onBrowseRecipes;
 
@@ -33,6 +34,7 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
   late Future<MealListResponse> _mealsFuture;
   MealOfTheDay? _todayMeal;
   List<PastMealItem> _pastMeals = [];
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -57,6 +59,46 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
     });
   }
 
+  Future<void> _handleToggleSave() async {
+    final meal = _todayMeal;
+    if (meal == null || _isSaving) return;
+    setState(() => _isSaving = true);
+
+    final request = context.read<CookieRequest>();
+    final service = FoodOfTheDayService(request);
+    final result = await service.toggleSaveMeal(
+      meal.id,
+      recipeTitle: meal.recipe?.title,
+    );
+
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+
+    if (result.success && result.data != null) {
+      final newSavedState = result.data!;
+      setState(() {
+        _todayMeal = meal.copyWith(isSaved: newSavedState);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.message ?? (newSavedState ? 'Meal saved!' : 'Meal removed.'),
+          ),
+          backgroundColor:
+              newSavedState ? AppColors.brand : AppColors.textPrimary,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message ?? 'Please log in to save meals.'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+  }
+
   void _navigateToRecipeDetail(MealOfTheDay meal) {
     Navigator.push(
       context,
@@ -74,15 +116,6 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
       context,
       MaterialPageRoute(
         builder: (_) => PastMealsPage(initialPastMeals: _pastMeals),
-      ),
-    );
-  }
-
-  void _navigateToSavedMeals() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const SavedMealsListPage(),
       ),
     );
   }
@@ -147,6 +180,7 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
                 }
 
                 final meal = _todayMeal!;
+                final hasRecipe = meal.recipe != null;
 
                 return RefreshIndicator(
                   color: AppColors.brand,
@@ -172,35 +206,49 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
                       ),
                       const SizedBox(height: AppSpacing.gap),
 
-                      RecipePhoto(
-                        imageUrl: meal.recipe?.image,
-                        label: meal.recipe?.title ?? 'Meal of the Day',
-                      ),
-                      const SizedBox(height: AppSpacing.gap),
+                      if (!hasRecipe) ...[
+                        const EmptyStateCard(
+                          title: 'No featured recipe today',
+                          message: 'You can still browse the recipe collection.',
+                        ),
+                        const SizedBox(height: AppSpacing.gap),
+                      ] else ...[
+                        Stack(
+                          children: [
+                            RecipePhoto(
+                              imageUrl: meal.recipe?.image,
+                              label: meal.recipe?.title ?? 'Meal of the Day',
+                            ),
+                            Positioned(
+                              top: AppSpacing.iconGap,
+                              right: AppSpacing.iconGap,
+                              child: MealFavoriteButton(
+                                isSaved: meal.isSaved,
+                                isLoading: _isSaving,
+                                onPressed: _handleToggleSave,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.gap),
 
-                      MealFeatureCard(
-                        meal: meal,
-                        onTap: () => _navigateToRecipeDetail(meal),
-                      ),
-                      const SizedBox(height: AppSpacing.gap),
+                        MealFeatureCard(
+                          meal: meal,
+                          onTap: () => _navigateToRecipeDetail(meal),
+                        ),
+                        const SizedBox(height: AppSpacing.gap),
 
-                      SpoonFeedPrimaryButton(
-                        label: 'View recipe',
-                        onPressed: () => _navigateToRecipeDetail(meal),
-                      ),
-                      const SizedBox(height: AppSpacing.gap),
+                        SpoonFeedPrimaryButton(
+                          label: 'View recipe',
+                          onPressed: () => _navigateToRecipeDetail(meal),
+                        ),
+                        const SizedBox(height: AppSpacing.gap),
+                      ],
 
                       MobileListItem(
                         title: 'Past meals',
                         detail: 'Explore the featured meal archive.',
                         onTap: _navigateToPastMeals,
-                      ),
-                      const SizedBox(height: AppSpacing.gap),
-
-                      MobileListItem(
-                        title: 'Saved meals',
-                        detail: 'View your saved recipe snapshots.',
-                        onTap: _navigateToSavedMeals,
                       ),
                     ],
                   ),

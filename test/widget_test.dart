@@ -6,13 +6,13 @@ import 'package:spoonfed_mobile/main.dart';
 import 'package:spoonfed_mobile/core/widgets/app_shell.dart';
 import 'package:spoonfed_mobile/core/widgets/mobile_navigation.dart';
 import 'package:spoonfed_mobile/features/main/screens/discover_page.dart';
-import 'package:spoonfed_mobile/features/food_of_the_day/models/meal_comment.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/models/past_meal_item.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/models/recipe_detail.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/models/saved_meal.dart';
-import 'package:spoonfed_mobile/features/food_of_the_day/screens/comment_posted_page.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/screens/food_of_the_day_page.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/screens/saved_meal_page.dart';
+import 'package:spoonfed_mobile/features/food_of_the_day/widgets/comment_section.dart';
+import 'package:spoonfed_mobile/features/food_of_the_day/widgets/empty_state_card.dart';
 
 void main() {
   testWidgets('Shell preserves four primary and two secondary destinations', (
@@ -57,37 +57,59 @@ void main() {
     expect(find.text('Meal Plan Module'), findsOneWidget);
   });
 
-  testWidgets('CommentPostedPage matches Reference For Mobile MB43', (
+  testWidgets('CommentSection renders inline composer and empty state card', (
     tester,
   ) async {
-    final comment = MealComment(
-      id: 1,
-      username: 'Sasa',
-      text: 'The toasted breadcrumbs worked well with the cauliflower.',
-      isOwner: true,
-    );
-
+    String? posted;
     await tester.pumpWidget(
       MaterialApp(
-        home: CommentPostedPage(
-          recipeTitle: 'Cauliflower pasta',
-          comment: comment,
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(24),
+            child: CommentSection(
+              comments: const [],
+              onPostComment: (text) async {
+                posted = text;
+              },
+            ),
+          ),
         ),
       ),
     );
 
-    expect(find.text('Community comments'), findsOneWidget);
-    expect(find.text('COMMENT POSTED'), findsOneWidget);
-    expect(find.text('Cauliflower pasta'), findsOneWidget);
-    expect(find.text('Sasa · Just now'), findsOneWidget);
-    expect(
-      find.text('The toasted breadcrumbs worked well with the cauliflower.'),
-      findsOneWidget,
-    );
-    expect(find.text('Back to recipe'), findsOneWidget);
+    expect(find.text('Comments'), findsOneWidget);
+    expect(find.text('Share your thoughts…'), findsOneWidget);
+    expect(find.text('Post'), findsOneWidget);
+    expect(find.text('No comments yet'), findsOneWidget);
+    expect(find.text('Share a thought about this recipe.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Great pasta!');
+    await tester.pump();
+    await tester.tap(find.text('Post'));
+    await tester.pump();
+    expect(posted, 'Great pasta!');
   });
 
-  testWidgets('SavedMealPage renders quick facts and Remove saved meal sheet', (
+  testWidgets('EmptyStateCard renders title and message', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: EmptyStateCard(
+            title: 'No featured recipe today',
+            message: 'You can still browse the recipe collection.',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('No featured recipe today'), findsOneWidget);
+    expect(
+      find.text('You can still browse the recipe collection.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('SavedMealPage renders meta line and Remove saved meal sheet', (
     tester,
   ) async {
     final saved = SavedMeal(
@@ -114,17 +136,10 @@ void main() {
     );
 
     expect(find.text('SAVED MEAL'), findsOneWidget);
-    expect(find.text('45 min'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
-    expect(find.text('584 kcal'), findsNWidgets(2));
-    expect(find.text('19 / 100'), findsOneWidget);
+    expect(find.text('45 min  ·  Serves 2  ·  584 kcal per serving'), findsOneWidget);
+    expect(find.text('Ingredients and nutrition'), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.text('Remove from saved'),
-      200.0,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Remove from saved'));
+    await tester.tap(find.byIcon(Icons.favorite));
     await tester.pumpAndSettle();
 
     expect(find.text('Remove saved meal?'), findsOneWidget);
