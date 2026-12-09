@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../profiles/screens/login_page.dart';
 import '../../../core/widgets/mobile_actions.dart';
 import '../../../core/widgets/mobile_feedback.dart';
 
@@ -37,12 +38,22 @@ Future<void> showBlogAuthRequiredDialog(
   String description =
       'Sign in to write articles, save favorites, and join comments.',
 }) {
-  return showSpoonFeedDialog<void>(
+  return showSpoonFeedDialog<bool>(
     context,
     builder: (dialogContext) => SpoonFeedDialog(
       title: 'Sign in required',
       description: description,
-      primary: MobileAction('OK', () => Navigator.of(dialogContext).pop()),
+      secondary: MobileAction(
+        'Cancel',
+        () => Navigator.pop(dialogContext, false),
+      ),
+      primary: MobileAction('Log in', () => Navigator.pop(dialogContext, true)),
     ),
-  );
+  ).then((login) async {
+    if (login == true && context.mounted) {
+      await Navigator.of(
+        context,
+      ).push<bool>(MaterialPageRoute(builder: (_) => const LoginPage()));
+    }
+  });
 }

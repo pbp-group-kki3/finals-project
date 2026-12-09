@@ -6,8 +6,8 @@ import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
 import '../../../core/widgets/mobile_actions.dart';
 import '../../../core/widgets/mobile_controls.dart';
-import '../../../core/widgets/mobile_feedback.dart';
-import '../data/blog_fixtures.dart';
+import 'package:image_picker/image_picker.dart';
+import '../widgets/blog_feedback.dart';
 import '../models/blog_article.dart';
 
 /// Shared payload returned when creating or editing an article locally.
@@ -17,6 +17,7 @@ class BlogArticleDraft {
     required this.topic,
     required this.body,
     this.summary = '',
+    this.cover,
     this.coverImageLabel,
   });
 
@@ -24,6 +25,7 @@ class BlogArticleDraft {
   final BlogTopic topic;
   final String summary;
   final String body;
+  final XFile? cover;
   final String? coverImageLabel;
 }
 
@@ -33,12 +35,14 @@ class ArticleFormPage extends StatefulWidget {
     super.key,
     required this.pageTitle,
     required this.submitLabel,
+    this.persist,
     this.initialArticle,
     this.summaryOptionalLabel = true,
   });
 
   final String pageTitle;
   final String submitLabel;
+  final Future<BlogArticle> Function(BlogArticleDraft)? persist;
   final BlogArticle? initialArticle;
   final bool summaryOptionalLabel;
 
@@ -76,59 +80,45 @@ class _ArticleFormPageState extends State<ArticleFormPage> {
     super.dispose();
   }
 
+  XFile? _cover;
+  bool _sending = false;
   Future<void> _pickLocalCover() async {
-    final chosen = await showSpoonFeedDialog<String>(
-      context,
-      builder: (dialogContext) => SpoonFeedDialog(
-        title: 'Choose cover preview',
-        description:
-            'Select a local placeholder label for this frontend preview. Image uploads will connect in the backend phase.',
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpacing.gap,
-          children: [
-            for (final label in BlogFixtures.localCoverLabels)
-              OutlinedButton(
-                onPressed: () => Navigator.of(dialogContext).pop(label),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(label),
-                ),
-              ),
-          ],
-        ),
-        secondary: MobileAction(
-          'Clear',
-          () => Navigator.of(dialogContext).pop(''),
-          style: MobileActionStyle.secondary,
-        ),
-        primary: MobileAction(
-          'Cancel',
-          () => Navigator.of(dialogContext).pop(),
-          style: MobileActionStyle.secondary,
-        ),
-      ),
-    );
-    if (chosen != null && mounted) {
-      setState(() => _coverController.text = chosen);
-    }
+    await blogAction(context, () async {
+      final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (picked != null && mounted) {
+        setState(() {
+          _cover = picked;
+          _coverController.text = picked.name;
+        });
+      }
+    });
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
+    if (_sending) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final topic = _selectedTopic;
     if (topic == null) return;
     final cover = _coverController.text.trim();
-    Navigator.of(context).pop(
-      BlogArticleDraft(
-        title: _titleController.text.trim(),
-        topic: topic,
-        summary: _summaryController.text.trim(),
-        body: _bodyController.text.trim(),
-        coverImageLabel: cover.isEmpty ? null : cover,
-      ),
+    final draft = BlogArticleDraft(
+      cover: _cover,
+      title: _titleController.text.trim(),
+      topic: topic,
+      summary: _summaryController.text.trim(),
+      body: _bodyController.text.trim(),
+      coverImageLabel: cover.isEmpty ? null : cover,
     );
+    final persist = widget.persist;
+    if (persist == null) {
+      Navigator.pop(context, draft);
+      return;
+    }
+    setState(() => _sending = true);
+    await blogAction(context, () async {
+      final article = await persist(draft);
+      if (mounted) Navigator.pop(context, article);
+    });
+    if (mounted) setState(() => _sending = false);
   }
 
   @override
@@ -220,7 +210,10 @@ class _ArticleFormPageState extends State<ArticleFormPage> {
                             onTap: _pickLocalCover,
                             style: MobileType.body.style(),
                             decoration: InputDecoration(
-                              hintText: 'Choose an image',
+                              hintText:
+                                  widget.initialArticle?.coverImage != null
+                                  ? 'Keep current cover or choose replacement'
+                                  : 'Choose an image',
                               suffixIcon: _coverController.text.isNotEmpty
                                   ? IconButton(
                                       tooltip: 'Remove cover image',
@@ -228,9 +221,10 @@ class _ArticleFormPageState extends State<ArticleFormPage> {
                                         Icons.close,
                                         size: AppDimensions.icon,
                                       ),
-                                      onPressed: () => setState(
-                                        () => _coverController.clear(),
-                                      ),
+                                      onPressed: () => setState(() {
+                                        _cover = null;
+                                        _coverController.clear();
+                                      }),
                                     )
                                   : const Icon(
                                       AppIcons.image,
@@ -291,7 +285,10 @@ class _ArticleFormPageState extends State<ArticleFormPage> {
             () => Navigator.of(context).pop(),
             style: MobileActionStyle.secondary,
           ),
-          primary: MobileAction(widget.submitLabel, _handleSubmit),
+          primary: MobileAction(
+            widget.submitLabel,
+            _sending ? null : _handleSubmit,
+          ),
         ),
       ),
     );
