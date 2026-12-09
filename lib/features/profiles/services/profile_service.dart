@@ -149,7 +149,6 @@ class ProfileService {
 
     final client = http.Client();
     if (kIsWeb) {
-      // ignore: avoid_dynamic_calls
       (client as dynamic).withCredentials = true;
     }
 
@@ -272,7 +271,6 @@ class ProfileService {
 
     final client = http.Client();
     if (kIsWeb) {
-      // ignore: avoid_dynamic_calls
       (client as dynamic).withCredentials = true;
     }
 
@@ -346,7 +344,6 @@ class ProfileService {
     );
   }
 
-  /// Changes the user's password via `/api/auth/password/change/` (MB32).
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
@@ -402,7 +399,6 @@ class ProfileService {
     );
   }
 
-  /// Removes a saved record by type and primary key.
   Future<void> removeSavedItem({
     required String itemType,
     required int id,

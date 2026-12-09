@@ -23,7 +23,6 @@ String _formatCalories(int value) {
   return buffer.toString();
 }
 
-/// Summary view of the user's dietary preferences (Figma `Preferences / View`).
 class PreferencesViewPage extends StatefulWidget {
   final UserProfile initialProfile;
 
@@ -104,7 +103,6 @@ class _PreferencesViewPageState extends State<PreferencesViewPage> {
   }
 }
 
-/// Interactive editor for diet, allergies, and daily calorie target (Figma `Preferences`).
 class PreferencesPage extends StatefulWidget {
   final UserProfile initialProfile;
 

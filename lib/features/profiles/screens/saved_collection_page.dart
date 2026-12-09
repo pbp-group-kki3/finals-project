@@ -227,7 +227,6 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
   }
 }
 
-/// Category picker screen matching Figma `Saved / Categories` (`1147:12531`).
 class SavedCategoriesPage extends StatelessWidget {
   const SavedCategoriesPage({super.key});
 
