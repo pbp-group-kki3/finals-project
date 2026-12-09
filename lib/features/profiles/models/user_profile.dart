@@ -139,6 +139,9 @@ class UserProfile {
             .toList() ??
         defaultAllergies;
 
+    final computed = ComputedPreferences.fromJson(
+      Map<String, dynamic>.from((json['computed_preferences'] as Map?) ?? const {}),
+    );
     return UserProfile(
       username: (json['username'] ?? '').toString(),
       email: (json['email'] ?? '').toString(),
@@ -147,19 +150,15 @@ class UserProfile {
       domicile: (json['domicile'] ?? '').toString(),
       profilePictureUrl:
           (rawPicture != null && rawPicture.isNotEmpty) ? rawPicture : null,
-      diet: _stringList(json['diet']),
-      allergies: _stringList(json['allergies']),
+      diet: json['diet'] is List ? _stringList(json['diet']) : computed.diet,
+      allergies: json['allergies'] is List ? _stringList(json['allergies']) : computed.allergies,
       calorieTarget: json['calorie_target'] is int
           ? json['calorie_target'] as int
           : int.tryParse((json['calorie_target'] ?? '').toString()),
       mealsPerDay: json['meals_per_day'] is int
           ? json['meals_per_day'] as int
           : int.tryParse((json['meals_per_day'] ?? '3').toString()) ?? 3,
-      computedPreferences: ComputedPreferences.fromJson(
-        Map<String, dynamic>.from(
-          (json['computed_preferences'] as Map?) ?? const {},
-        ),
-      ),
+      computedPreferences: computed,
       availableDiets: diets.isNotEmpty ? diets : defaultDiets,
       availableAllergies: allergies.isNotEmpty ? allergies : defaultAllergies,
     );

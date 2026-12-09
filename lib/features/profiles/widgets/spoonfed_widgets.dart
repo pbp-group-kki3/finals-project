@@ -206,6 +206,7 @@ class SpoonFeedTextField extends StatelessWidget {
   final String? errorText;
   final String? helperText;
   final bool compactLabel;
+  final bool readOnly;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
@@ -220,6 +221,7 @@ class SpoonFeedTextField extends StatelessWidget {
     this.errorText,
     this.helperText,
     this.compactLabel = false,
+    this.readOnly = false,
     this.onChanged,
     this.onSubmitted,
   });
@@ -238,6 +240,7 @@ class SpoonFeedTextField extends StatelessWidget {
           child: TextField(
             controller: controller,
             obscureText: obscureText,
+            readOnly: readOnly,
             enableSuggestions: !obscureText,
             autocorrect: !obscureText,
             keyboardType: keyboardType,
