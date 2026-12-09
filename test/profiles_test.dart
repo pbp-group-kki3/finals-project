@@ -1146,8 +1146,10 @@ void main() {
               .onPressed,
           isNull,
         );
+        final originalPage = tester.element(find.byType(PreferencesPage));
         await tester.tap(find.text('Edit preferences'));
         await tester.pumpAndSettle();
+        expect(tester.element(find.byType(PreferencesPage)), same(originalPage));
         await tester.enterText(find.byType(TextField), '999');
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
@@ -1176,6 +1178,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Preferences updated successfully.'), findsOneWidget);
+        expect(tester.element(find.byType(PreferencesPage)), same(originalPage));
+        expect(find.text('Edit preferences'), findsOneWidget);
         expect(
           tester.widget<TextField>(find.byType(TextField)).controller!.text,
           '2100',

@@ -211,7 +211,7 @@ class _EditAccountPageState extends State<EditAccountPage> {
         width: 104,
         height: 104,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildAvatarPlaceholder(),
+        errorBuilder: (_, _, _) => _buildAvatarPlaceholder(),
       );
     } else {
       content = _buildAvatarPlaceholder();

@@ -204,20 +204,44 @@ class SpoonFeedImage extends StatelessWidget {
     this.image,
     required this.label,
     this.aspectRatio = 4 / 3,
+    this.placeholderIcon,
   }) : assert(aspectRatio > 0);
   final ImageProvider? image;
   final String label;
   final double aspectRatio;
+  final IconData? placeholderIcon;
+
   @override
-  Widget build(BuildContext context) => AspectRatio(
-    aspectRatio: aspectRatio,
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.cell),
-      child: image == null
-          ? SpoonFeedImagePlaceholder(label: label)
-          : Image(image: image!, fit: BoxFit.cover, semanticLabel: label),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final placeholder = placeholderIcon == null
+        ? SpoonFeedImagePlaceholder(label: label)
+        : ColoredBox(
+            color: AppColors.bgSubtle,
+            child: Center(
+              child: Icon(
+                placeholderIcon,
+                color: AppColors.textSecondary,
+                semanticLabel: label,
+              ),
+            ),
+          );
+    return AspectRatio(
+      aspectRatio: aspectRatio,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.cell),
+        child: image == null
+            ? placeholder
+            : Image(
+                image: image!,
+                fit: BoxFit.cover,
+                semanticLabel: label,
+                frameBuilder: (context, child, frame, loadedSynchronously) =>
+                    frame == null ? placeholder : child,
+                errorBuilder: (context, error, stackTrace) => placeholder,
+              ),
+      ),
+    );
+  }
 }
 
 /// A grouped navigation row. Wide actions move below the text on small parents.
