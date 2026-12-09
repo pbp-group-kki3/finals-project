@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/mobile_tokens.dart';
@@ -17,7 +18,8 @@ class CommentItem extends StatefulWidget {
 
   final BlogComment comment;
   final ValueChanged<String> onToggleLike;
-  final bool Function(String parentCommentId, String body) onPostReply;
+  final FutureOr<bool> Function(String parentCommentId, String body)
+  onPostReply;
 
   @override
   State<CommentItem> createState() => _CommentItemState();
@@ -30,8 +32,8 @@ class _CommentItemState extends State<CommentItem> {
     setState(() => _isReplying = !_isReplying);
   }
 
-  bool _handleReplySubmit(String body) {
-    final accepted = widget.onPostReply(widget.comment.id, body);
+  Future<bool> _handleReplySubmit(String body) async {
+    final accepted = await widget.onPostReply(widget.comment.id, body);
     if (accepted && mounted) {
       setState(() => _isReplying = false);
     }

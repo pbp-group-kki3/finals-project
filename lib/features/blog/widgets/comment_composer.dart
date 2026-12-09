@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/theme/mobile_type.dart';
 import '../../../core/widgets/mobile_actions.dart';
@@ -8,7 +9,7 @@ class CommentComposer extends StatefulWidget {
   const CommentComposer({super.key, required this.onSubmit});
 
   /// Returns `true` when the comment was accepted so the input can clear.
-  final bool Function(String body) onSubmit;
+  final FutureOr<bool> Function(String body) onSubmit;
 
   @override
   State<CommentComposer> createState() => _CommentComposerState();
@@ -25,11 +26,11 @@ class _CommentComposerState extends State<CommentComposer> {
     super.dispose();
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
-    final accepted = widget.onSubmit(text);
-    if (accepted) {
+    final accepted = await widget.onSubmit(text);
+    if (accepted && mounted && _controller.text.trim() == text) {
       _controller.clear();
       _focusNode.unfocus();
     }
