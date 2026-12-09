@@ -9,6 +9,8 @@ class BlogController extends ChangeNotifier {
   BlogController({
     List<BlogArticle>? initialArticles,
     Set<String>? initialSavedIds,
+    bool isAuthenticated = false,
+    String? currentUsername,
     bool isStaff = false,
   }) : _articles = List<BlogArticle>.from(
          initialArticles ?? const <BlogArticle>[],
