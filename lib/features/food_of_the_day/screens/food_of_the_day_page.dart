@@ -5,13 +5,16 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/app_shell.dart';
 import '../../../core/widgets/mobile_actions.dart';
 import '../../../core/widgets/mobile_feedback.dart';
 import '../../../core/widgets/mobile_layouts.dart';
+import '../../../core/widgets/mobile_navigation.dart';
 import '../models/meal_of_the_day.dart';
 import '../models/past_meal_item.dart';
 import '../services/food_of_the_day_service.dart';
 import '../widgets/figma_buttons.dart';
+import '../widgets/login_prompt_dialog.dart';
 import '../widgets/meal_hero_card.dart';
 import 'past_meals_page.dart';
 import 'recipe_detail_page.dart';
@@ -38,7 +41,28 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
   @override
   void initState() {
     super.initState();
+    FoodOfTheDayService.mealStateVersion.addListener(_onMealStateChanged);
     _loadMeals();
+  }
+
+  @override
+  void dispose() {
+    FoodOfTheDayService.mealStateVersion.removeListener(_onMealStateChanged);
+    super.dispose();
+  }
+
+  void _onMealStateChanged() {
+    if (mounted) _loadMeals();
+  }
+
+  void _handleBack() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else if (context.findAncestorWidgetOfExactType<AppShell>() != null) {
+      AppShell.selectPrimary(context, PrimaryDestination.discovery);
+    } else {
+      Navigator.of(context).maybePop();
+    }
   }
 
   void _loadMeals() {
@@ -61,9 +85,17 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
   Future<void> _handleToggleSave() async {
     final meal = _todayMeal;
     if (meal == null || _isSaving) return;
+    final request = context.read<CookieRequest>();
+    if (!request.loggedIn) {
+      final loggedIn = await promptFoodOfTheDayLogin(
+        context,
+        description: 'Log in to save meals to your collection.',
+      );
+      if (loggedIn && mounted) _loadMeals();
+      return;
+    }
     setState(() => _isSaving = true);
 
-    final request = context.read<CookieRequest>();
     final service = FoodOfTheDayService(request);
     final result = await service.toggleSaveMeal(
       meal.id,
@@ -127,7 +159,7 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
       data: AppTheme.mobile,
       child: SpoonFeedSecondaryLayout(
         title: 'Meal of the Day',
-        onBack: () => Navigator.of(context).maybePop(),
+        onBack: _handleBack,
         child: FutureBuilder<MealListResponse>(
           future: _mealsFuture,
           builder: (context, snapshot) {
