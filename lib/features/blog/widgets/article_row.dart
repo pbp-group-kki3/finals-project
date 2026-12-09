@@ -40,6 +40,7 @@ class ArticleRow extends StatelessWidget {
                     width: thumbWidth,
                     child: SpoonFeedImage(
                       image: article.coverImage,
+                      placeholderIcon: Icons.local_cafe_outlined,
                       label:
                           article.coverImageLabel ??
                           '${article.topic.label} cover',

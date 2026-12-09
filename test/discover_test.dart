@@ -312,6 +312,25 @@ void main() {
       );
     }
 
+    testWidgets('shows today’s recipe above search even with no products', (
+      tester,
+    ) async {
+      final request = FakeRequest(
+        onGet: (_) async => listBody([]),
+        dailyFeed: {
+          'today': {
+            'recipe': {'title': 'Bean soup'},
+          },
+        },
+      );
+      await pump(tester, request);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('Bean soup')).dy,
+        lessThan(tester.getTopLeft(find.text('Discover products')).dy),
+      );
+    });
+
     testWidgets('shows the loading skeleton, then product cards', (
       tester,
     ) async {

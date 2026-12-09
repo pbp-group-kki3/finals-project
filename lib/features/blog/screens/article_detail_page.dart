@@ -229,6 +229,7 @@ class _ArticleDetailPageState extends State<ArticleDetailPage> {
                     constraints: const BoxConstraints(maxHeight: 280),
                     child: SpoonFeedImage(
                       image: article.coverImage,
+                      placeholderIcon: Icons.local_cafe_outlined,
                       label: article.coverImageLabel ?? article.title,
                       aspectRatio: 16 / 10,
                     ),

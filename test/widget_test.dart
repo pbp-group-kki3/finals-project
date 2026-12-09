@@ -21,6 +21,9 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(const MyApp());
+    final request = tester.element(find.byType(AppShell)).read<CookieRequest>();
+    request.initialized = true;
+    request.loggedIn = true;
     for (final tab in PrimaryDestination.values) {
       expect(find.bySemanticsLabel(tab.label), findsOneWidget);
       await tester.tap(find.bySemanticsLabel(tab.label));
@@ -67,6 +70,42 @@ void main() {
     await tester.pump();
     expect(find.byType(MealPlanPage), findsOneWidget);
   });
+
+  testWidgets(
+    'guests stay in Discovery when opening Meal Plan or the daily recipe',
+    (tester) async {
+      await tester.pumpWidget(const MyApp());
+      final request = tester
+          .element(find.byType(AppShell))
+          .read<CookieRequest>();
+      request.initialized = true;
+      request.loggedIn = false;
+
+      await tester.tap(
+        find.bySemanticsLabel(PrimaryDestination.mealPlan.label),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('Log in to open Meal Plan.'), findsOneWidget);
+      expect(find.byType(MealPlanPage, skipOffstage: false), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      AppShell.openSecondary(
+        tester.element(find.byType(DiscoverPage)),
+        SecondaryDestination.foodOfTheDay,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('Log in to see the full recipe.'), findsOneWidget);
+      expect(find.byType(FoodOfTheDayPage, skipOffstage: false), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(DiscoverPage), findsOneWidget);
+    },
+  );
 
   testWidgets('CommentSection renders inline composer and empty state card', (
     tester,
