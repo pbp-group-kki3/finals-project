@@ -4,8 +4,7 @@ import 'package:spoonfed_mobile/core/theme/app_theme.dart';
 import 'package:spoonfed_mobile/core/widgets/mobile_actions.dart';
 import 'package:spoonfed_mobile/core/widgets/mobile_navigation.dart';
 import 'package:spoonfed_mobile/core/widgets/mobile_layouts.dart';
-import 'package:spoonfed_mobile/features/blog/controllers/blog_controller.dart';
-import 'package:spoonfed_mobile/features/blog/data/blog_fixtures.dart';
+import 'blog_fixtures.dart';
 import 'package:spoonfed_mobile/features/blog/models/blog_article.dart';
 import 'package:spoonfed_mobile/features/blog/screens/article_detail_page.dart';
 import 'package:spoonfed_mobile/features/blog/screens/blog_page.dart';
@@ -32,7 +31,7 @@ void main() {
     t.view.physicalSize = const Size(390, 844);
     addTearDown(t.view.reset);
 
-    final controller = BlogController(
+    final controller = fixtureController(
       isAuthenticated: true,
       currentUsername: 'Sasa',
     );
@@ -64,7 +63,7 @@ void main() {
       addTearDown(t.view.reset);
 
       var authPrompted = 0;
-      final controller = BlogController(isAuthenticated: false);
+      final controller = fixtureController(isAuthenticated: false);
       addTearDown(controller.dispose);
 
       await t.pumpWidget(
@@ -90,7 +89,7 @@ void main() {
     t.view.physicalSize = const Size(390, 844);
     addTearDown(t.view.reset);
 
-    final controller = BlogController(
+    final controller = fixtureController(
       initialArticles: const [],
       isAuthenticated: false,
     );
@@ -115,7 +114,7 @@ void main() {
     t.view.physicalSize = const Size(390, 844);
     addTearDown(t.view.reset);
 
-    final controller = BlogController();
+    final controller = fixtureController();
     addTearDown(controller.dispose);
 
     await t.pumpWidget(_wrapWithShell(BlogPage(controller: controller)));
@@ -130,9 +129,16 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('No matching articles'), findsOneWidget);
 
-    await t.tap(find.text('Clear filters'));
+    expect(find.text('Clear filters'), findsNothing);
+
+    await t.enterText(find.byType(TextField), '');
     await t.pumpAndSettle();
     expect(find.text('Featured'), findsOneWidget);
+
+    controller.selectTopic(BlogTopic.sustainableShopping);
+    await t.pumpAndSettle();
+    expect(find.text('No articles in Sustainable shopping'), findsOneWidget);
+    expect(find.text('Clear filters'), findsNothing);
   });
 
   testWidgets(
@@ -142,7 +148,7 @@ void main() {
       t.view.physicalSize = const Size(390, 844);
       addTearDown(t.view.reset);
 
-      final controller = BlogController(
+      final controller = fixtureController(
         isAuthenticated: true,
         currentUsername: 'Sasa',
       );
@@ -244,7 +250,7 @@ void main() {
     t.view.physicalSize = const Size(390, 844);
     addTearDown(t.view.reset);
 
-    final controller = BlogController(isAuthenticated: false);
+    final controller = fixtureController(isAuthenticated: false);
     addTearDown(controller.dispose);
 
     await t.pumpWidget(
@@ -271,7 +277,7 @@ void main() {
       t.view.physicalSize = const Size(390, 844);
       addTearDown(t.view.reset);
 
-      final controller = BlogController(
+      final controller = fixtureController(
         isAuthenticated: true,
         currentUsername: 'Sasa',
       );
@@ -359,7 +365,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
 
-    final controller = BlogController(
+    final controller = fixtureController(
       isAuthenticated: true,
       currentUsername: 'Sasa',
     );
@@ -393,7 +399,7 @@ void main() {
     addTearDown(t.view.reset);
 
     var retried = 0;
-    final controller = BlogController();
+    final controller = fixtureController();
     addTearDown(controller.dispose);
 
     controller.setLoading(true);
@@ -418,7 +424,7 @@ void main() {
   testWidgets('SavedArticlesList handles empty, populated, and guest states', (
     t,
   ) async {
-    final controller = BlogController(
+    final controller = fixtureController(
       isAuthenticated: true,
       currentUsername: 'Sasa',
     );
@@ -456,7 +462,7 @@ void main() {
     t.view.physicalSize = const Size(390, 844);
     addTearDown(t.view.reset);
 
-    final controller = BlogController(
+    final controller = fixtureController(
       isAuthenticated: true,
       currentUsername: 'StaffMod',
       isStaff: true,

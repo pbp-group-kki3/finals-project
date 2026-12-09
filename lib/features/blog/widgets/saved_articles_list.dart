@@ -6,6 +6,7 @@ import '../../../core/widgets/mobile_feedback.dart';
 import '../controllers/blog_controller.dart';
 import '../models/blog_article.dart';
 import 'article_row.dart';
+import 'blog_feedback.dart';
 
 /// Reusable saved-articles collection view exposed for Profile or Blog integration.
 ///
@@ -63,7 +64,8 @@ class SavedArticlesList extends StatelessWidget {
                 article: article,
                 isSaved: true,
                 onRead: () => onReadArticle(article),
-                onToggleSave: () => controller.toggleSaved(article.id),
+                onToggleSave: () =>
+                    blogAction(context, () => controller.saveHeart(article.id)),
               ),
           ],
         );

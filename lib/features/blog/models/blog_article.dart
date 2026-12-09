@@ -85,6 +85,7 @@ class BlogArticle {
     this.summary = '',
     this.coverImage,
     this.coverImageLabel,
+    this.serverCount,
     this.isFeatured = false,
     this.comments = const [],
   });
@@ -103,6 +104,7 @@ class BlogArticle {
   /// Optional descriptive label for local cover-image placeholder preview.
   final String? coverImageLabel;
 
+  final int? serverCount;
   final bool isFeatured;
   final List<BlogComment> comments;
 
@@ -121,10 +123,12 @@ class BlogArticle {
   }
 
   /// Counts top-level comments plus nested inline replies.
-  int get totalCommentCount => comments.fold<int>(
-    0,
-    (total, comment) => total + 1 + comment.replies.length,
-  );
+  int get totalCommentCount =>
+      serverCount ??
+      comments.fold<int>(
+        0,
+        (total, comment) => total + 1 + comment.replies.length,
+      );
 
   BlogArticle copyWith({
     String? id,
@@ -138,6 +142,7 @@ class BlogArticle {
     bool clearCoverImage = false,
     String? coverImageLabel,
     bool clearCoverImageLabel = false,
+    int? serverCount,
     bool? isFeatured,
     List<BlogComment>? comments,
   }) {
@@ -153,6 +158,7 @@ class BlogArticle {
       coverImageLabel: clearCoverImageLabel
           ? null
           : (coverImageLabel ?? this.coverImageLabel),
+      serverCount: serverCount ?? this.serverCount,
       isFeatured: isFeatured ?? this.isFeatured,
       comments: comments ?? this.comments,
     );

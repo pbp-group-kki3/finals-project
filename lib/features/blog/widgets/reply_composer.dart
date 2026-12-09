@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
@@ -12,7 +13,7 @@ class ReplyComposer extends StatefulWidget {
   });
 
   /// Returns `true` when the reply was accepted so the composer can close.
-  final bool Function(String body) onSubmit;
+  final FutureOr<bool> Function(String body) onSubmit;
   final VoidCallback onCancel;
 
   @override
@@ -28,11 +29,11 @@ class _ReplyComposerState extends State<ReplyComposer> {
     super.dispose();
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
-    final accepted = widget.onSubmit(text);
-    if (accepted) {
+    final accepted = await widget.onSubmit(text);
+    if (accepted && mounted && _controller.text.trim() == text) {
       _controller.clear();
     }
   }
