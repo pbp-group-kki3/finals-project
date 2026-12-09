@@ -63,7 +63,9 @@ class _AppShellState extends State<AppShell> {
             const DiscoverPage(),
             const MealPlanPage(),
             const BlogPage(),
-            const ProfilePage(),
+            ProfilePage(
+              onNavigateToDiscover: () => _select(PrimaryDestination.discovery),
+            ),
             // This feature supplies explicit ListView padding. Reserve the floating bar
             // inset here so the last row remains reachable without changing the page.
             if (_dailyVisited)

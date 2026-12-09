@@ -130,6 +130,16 @@ class _ViewingHistoryPageState extends State<ViewingHistoryPage> {
     }
   }
 
+  void _handleDiscoverProducts() {
+    final callback = widget.onDiscoverProducts;
+    Navigator.of(context).pop();
+    if (callback != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        callback();
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return SpoonFeedProfileTheme(
@@ -158,10 +168,10 @@ class _ViewingHistoryPageState extends State<ViewingHistoryPage> {
                 const SizedBox(height: AppSpacing.gap),
                 SizedBox(
                   width: double.infinity,
-                  child: MobileAction('Discover products', () {
-                    Navigator.of(context).pop();
-                    widget.onDiscoverProducts?.call();
-                  }),
+                  child: MobileAction(
+                    'Discover products',
+                    _handleDiscoverProducts,
+                  ),
                 ),
               ] else ...[
                 ..._items.map((item) {
