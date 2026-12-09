@@ -13,7 +13,9 @@ import '../models/user_profile.dart';
 class ProfileApiException implements Exception {
   final String message;
 
-  const ProfileApiException(this.message);
+  const ProfileApiException(this.message, {this.sessionExpired = false});
+
+  final bool sessionExpired;
 
   @override
   String toString() => message;
@@ -63,11 +65,9 @@ class ProfileService {
     });
     if (response is Map && response['status'] == true) {
       request.loggedIn = true;
-      if (response['profile'] is Map) {
-        _cachedProfile = UserProfile.fromJson(
-          Map<String, dynamic>.from(response['profile'] as Map),
-        );
-      }
+      _cachedProfile = response['profile'] is Map
+          ? UserProfile.fromJson(Map<String, dynamic>.from(response['profile'] as Map))
+          : null;
       return;
     }
     throw ProfileApiException(
@@ -196,6 +196,9 @@ class ProfileService {
     }
     throw ProfileApiException(
       _extractError(response, fallback: 'Unable to load your profile.'),
+      sessionExpired: response is Map &&
+          (response['code'] == 'not_authenticated' ||
+           response['detail'] == 'Authentication credentials were not provided.'),
     );
   }
 
