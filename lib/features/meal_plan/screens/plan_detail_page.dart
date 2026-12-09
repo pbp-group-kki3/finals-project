@@ -205,16 +205,20 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
         child: RefreshIndicator(
           color: AppColors.brand,
           onRefresh: _load,
-          child: ListView(
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.only(bottom: MealPlanStyle.pageBottom),
-            children: [
-              if (_loading)
-                const MealPlanLoading()
-              else if (error != null)
-                MealPlanError(error: error, onRetry: _load)
-              else if (detail != null)
-                ..._content(detail),
-            ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_loading)
+                  const MealPlanLoading()
+                else if (error != null)
+                  MealPlanError(error: error, onRetry: _load)
+                else if (detail != null)
+                  ..._content(detail),
+              ],
+            ),
           ),
         ),
       ),
