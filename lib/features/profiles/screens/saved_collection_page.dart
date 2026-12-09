@@ -8,6 +8,9 @@ import '../../../core/theme/mobile_type.dart';
 import '../../../core/widgets/mobile_actions.dart';
 import '../../../core/widgets/mobile_feedback.dart';
 import '../../../core/widgets/mobile_layouts.dart';
+import '../../food_of_the_day/models/saved_meal.dart';
+import '../../food_of_the_day/screens/saved_meal_page.dart';
+import '../../food_of_the_day/services/food_of_the_day_service.dart';
 import '../models/saved_item.dart';
 import '../services/profile_service.dart';
 import '../widgets/spoonfed_widgets.dart';
@@ -95,6 +98,9 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
       final service = ProfileService(context.read<CookieRequest>());
       await service.removeSavedItem(itemType: item.itemType, id: item.id!);
       if (!mounted) return;
+      if (item.itemType == 'meal') {
+        FoodOfTheDayService.mealStateVersion.value++;
+      }
       setState(() {
         _items = _items
             .where((x) => !(x.id == item.id && x.itemType == item.itemType))
@@ -111,6 +117,44 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
         'Could not remove saved item.',
         isError: true,
       );
+    }
+  }
+
+  Future<void> _openSavedMeal(SavedItem item) async {
+    final result = await FoodOfTheDayService(
+      context.read<CookieRequest>(),
+    ).fetchSavedMeals();
+    if (!mounted) return;
+
+    final meals = result.data ?? const <SavedMeal>[];
+    SavedMeal? matched;
+    for (final meal in meals) {
+      if (item.id != null && meal.id == item.id) {
+        matched = meal;
+        break;
+      }
+    }
+    if (matched == null) {
+      for (final meal in meals) {
+        if (meal.recipeTitle == item.title) {
+          matched = meal;
+          break;
+        }
+      }
+    }
+
+    if (matched == null) {
+      await _confirmRemoveItem(item);
+      return;
+    }
+
+    final removed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => SavedMealPage(savedMeal: matched!),
+      ),
+    );
+    if (removed == true && mounted) {
+      _loadSavedItems();
     }
   }
 
@@ -205,7 +249,9 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
                     child: SpoonFeedListItem(
                       title: item.title,
                       detail: item.subtitle,
-                      onTap: () => _confirmRemoveItem(item),
+                      onTap: () => item.itemType == 'meal'
+                          ? _openSavedMeal(item)
+                          : _confirmRemoveItem(item),
                     ),
                   ),
                 ),
