@@ -226,7 +226,9 @@ class _PreferencesPageState extends State<PreferencesPage> {
               Text('Allergies', style: MobileType.control.style()),
               const SizedBox(height: AppSpacing.gap),
               SpoonFeedChipGroup(
-                children: widget.initialProfile.availableAllergies.map((choice) {
+                children: widget.initialProfile.availableAllergies.map((
+                  choice,
+                ) {
                   final selected = _selectedAllergies.contains(choice.value);
                   return SpoonFeedChip(
                     label: choice.label,
