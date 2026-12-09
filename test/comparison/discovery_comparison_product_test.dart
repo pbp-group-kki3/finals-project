@@ -1,3 +1,4 @@
+import 'fixture_repository.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spoonfed_mobile/features/comparison/controllers/comparison_controller.dart';
@@ -8,8 +9,11 @@ import 'package:spoonfed_mobile/features/main/models/product.dart';
 void main() {
   test(
     'Discovery identity survives conversion, selection and a saved snapshot',
-    () {
-      final controller = ComparisonController();
+    () async {
+      final controller = ComparisonController(
+        FixtureRepository(),
+        sessionIdentity: () => 'test-user',
+      );
       addTearDown(controller.dispose);
       final milk = Product.fromJson({
         'barcode': '00123',
@@ -40,7 +44,7 @@ void main() {
       expect(other.grade, isNull);
       expect(other.name, 'Unnamed product');
       expect(controller.add(other), SelectionResult.added);
-      final id = controller.save('Milk', '')!;
+      final id = (await controller.save('Milk', ''))!;
       controller.clear();
       expect(controller.record(id)!.products.map((p) => p.id), [
         '00123',

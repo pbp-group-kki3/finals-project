@@ -11,7 +11,10 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/mobile_layouts.dart';
 import '../controllers/comparison_controller.dart';
 import '../data/comparison_models.dart';
-import '../data/comparison_fixtures.dart';
+import '../data/comparison_api.dart';
+import '../data/discovery_comparison_product.dart';
+import '../widgets/comparison_load.dart';
+import '../widgets/comparison_scope.dart';
 import '../widgets/comparison_table.dart';
 import 'comparison_form.dart';
 import 'comparison_product_details.dart';
@@ -21,7 +24,7 @@ class ComparisonPage extends StatefulWidget {
     super.key,
     this.controller,
     this.savedId,
-    this.sections = fixtureSections,
+    this.sections,
     this.onAddProduct,
     this.onDetails,
     this.onBack,
@@ -29,7 +32,7 @@ class ComparisonPage extends StatefulWidget {
   });
   final ComparisonController? controller;
   final int? savedId;
-  final List<ComparisonSection> sections;
+  final List<ComparisonSection>? sections;
   final VoidCallback? onAddProduct, onBack;
   final ValueChanged<ComparisonProduct>? onDetails;
 
@@ -40,15 +43,6 @@ class ComparisonPage extends StatefulWidget {
 }
 
 class _ComparisonPageState extends State<ComparisonPage> {
-  ComparisonController? _owned;
-  ComparisonController get controller =>
-      widget.controller ?? (_owned ??= ComparisonController());
-  @override
-  void dispose() {
-    _owned?.dispose();
-    super.dispose();
-  }
-
   void _back() {
     if (widget.onBack case final callback?) {
       callback();
@@ -77,10 +71,11 @@ class _ComparisonPageState extends State<ComparisonPage> {
 
   Future<void> _metadata(
     BuildContext dialogContext,
+    ComparisonController store,
     SavedComparison? old,
   ) async {
-    final store = controller;
-    if (!_signedIn) {
+    store.syncSession();
+    if (!_signedIn || !store.signedIn) {
       await showLoginPrompt(
         dialogContext,
         'Log in to save comparisons.',
@@ -88,19 +83,39 @@ class _ComparisonPageState extends State<ComparisonPage> {
       );
       return;
     }
-    final result = await showDialog<(String, String)>(
-      context: dialogContext,
-      builder: (_) => ComparisonForm(record: old),
+    final session = store.sessionVersion;
+    final lineup = store.selected.map((p) => p.id).join(',');
+    await showComparisonSessionDialog(
+      dialogContext,
+      store,
+      ComparisonForm(
+        record: old,
+        submit: (name, notes) async {
+          store.syncSession();
+          if (!mounted || !_signedIn || session != store.sessionVersion) {
+            throw const ComparisonFailure(
+              'Your session changed. Reopen this form.',
+            );
+          }
+          if (old == null) {
+            if (lineup != store.selected.map((p) => p.id).join(',') ||
+                await store.save(name, notes) == null) {
+              throw const ComparisonFailure(
+                'Your selection changed. Reopen this form.',
+              );
+            }
+          } else {
+            await store.edit(old.id, name, notes);
+          }
+        },
+      ),
     );
-    if (!mounted || result == null || !_signedIn) return;
-    if (old == null) {
-      store.save(result.$1, result.$2);
-    } else {
-      store.edit(old.id, result.$1, result.$2);
-    }
   }
 
-  Future<void> _remove(ComparisonProduct p) async {
+  Future<void> _remove(
+    ComparisonController controller,
+    ComparisonProduct p,
+  ) async {
     if (await confirmComparisonRemoval(
           context,
           title: 'Remove product?',
@@ -113,77 +128,151 @@ class _ComparisonPageState extends State<ComparisonPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Theme(
-    data: AppTheme.mobile.copyWith(visualDensity: VisualDensity.standard),
-    child: ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
-        final archived = widget.savedId != null;
-        final record = archived ? controller.record(widget.savedId!) : null;
-        final products = archived
-            ? (record?.products ?? [])
-            : controller.selected;
-        return SpoonFeedSecondaryLayout(
-          title: record?.name ?? 'Compare',
-          onBack: _back,
-          titleAction: SpoonFeedCollectionButton.bookmark(
-            selected: archived ? record != null : controller.isSaved,
-            label: archived || controller.isSaved
-                ? 'Saved comparison'
-                : 'Save comparison',
-            onPressed: !archived && controller.canCompare && !controller.isSaved
-                ? () => _metadata(context, null)
-                : null,
-          ),
-          action: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: archived
-                      ? (record == null
-                            ? null
-                            : () => _metadata(context, record))
-                      : widget.onAddProduct,
-                  child: Text(
-                    archived
-                        ? 'Edit details'
-                        : products.length == 3
-                        ? 'Discover'
-                        : 'Add product',
-                  ),
-                ),
+  Widget build(BuildContext context) => ComparisonScope(
+    controller: widget.controller,
+    builder: (context, store) => Theme(
+      data: AppTheme.mobile.copyWith(visualDensity: VisualDensity.standard),
+      child: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final id = widget.savedId;
+          if (id != null) {
+            return ComparisonLoad<SavedComparisonDetail>(
+              key: ValueKey((store, id, store.sessionVersion, _retry)),
+              frame: _frame,
+              load: () => store.loadDetail(id),
+              builder: (detail) => _screen(
+                context,
+                store,
+                detail.result,
+                store.record(id) ?? detail.record,
               ),
-              if (archived) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: _back,
-                    child: const Text('Back to Saved'),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          child: ComparisonTable(
-            products: List<ComparisonProduct>.from(products),
-            sections: widget.sections,
-            notes: record?.notes ?? '',
-            onDetails:
-                widget.onDetails ??
-                (product) => showComparisonProductDetails(
-                  context,
-                  product,
-                  widget.sections,
-                  inCompare: controller.contains(product.id),
-                  signedIn: () => _signedIn,
-                  onLogin: _login,
-                  discovery: context.read<DiscoverProvider?>(),
-                  onCompare: archived ? null : () => _remove(product),
-                ),
-            onRemove: archived ? null : _remove,
-          ),
-        );
-      },
+            );
+          }
+          if (!store.canCompare) {
+            return _screen(context, store, store.remainingProduct, null);
+          }
+          return ComparisonLoad<ComparisonResult>(
+            key: ValueKey((
+              store,
+              store.selected.map((p) => p.id).join(','),
+              _retry,
+            )),
+            frame: _frame,
+            load: store.preview,
+            builder: (result) => _screen(context, store, result, null),
+          );
+        },
+      ),
     ),
   );
+
+  Widget _frame(Widget body) =>
+      SpoonFeedSecondaryLayout(title: 'Compare', onBack: _back, child: body);
+  Widget _screen(
+    BuildContext context,
+    ComparisonController store,
+    ComparisonResult result,
+    SavedComparison? record,
+  ) {
+    final archived = record != null;
+    final source = {for (final p in store.selected) p.id: p};
+    final available = {for (final p in result.products) p.id: p};
+    final lineup = archived ? record.products : store.selected;
+    final products = [
+      for (final p in lineup)
+        if (available.containsKey(p.id))
+          available[p.id]!
+        else if (result.unavailable.contains(p.id))
+          p,
+    ];
+    final sections = widget.sections ?? result.sections;
+    return SpoonFeedSecondaryLayout(
+      title: record?.name ?? 'Compare',
+      onBack: _back,
+      titleAction: SpoonFeedCollectionButton.bookmark(
+        selected: archived || store.isSaved,
+        label: archived || store.isSaved
+            ? 'Saved comparison'
+            : 'Save comparison',
+        onPressed:
+            !archived &&
+                store.canCompare &&
+                !store.isSaved &&
+                result.unavailable.isEmpty
+            ? () => _metadata(context, store, null)
+            : null,
+      ),
+      action: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: archived
+                  ? () => _metadata(context, store, record)
+                  : widget.onAddProduct,
+              child: Text(
+                archived
+                    ? 'Edit details'
+                    : products.length == 3
+                    ? 'Discover'
+                    : 'Add product',
+              ),
+            ),
+          ),
+          if (archived) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton(
+                onPressed: _back,
+                child: const Text('Back to Saved'),
+              ),
+            ),
+          ],
+        ],
+      ),
+      child: Column(
+        children: [
+          if (result.unavailable.isNotEmpty)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Product data unavailable: ${result.unavailable.join(', ')}',
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _retry++),
+                  child: const Text('Try again'),
+                ),
+              ],
+            ),
+          Expanded(
+            child: ComparisonTable(
+              products: products,
+              sections: sections,
+              notes: record?.notes ?? '',
+              onDetails:
+                  widget.onDetails ??
+                  (product) => showComparisonProductDetails(
+                    context,
+                    !archived &&
+                            source[product.id] is DiscoveryComparisonProduct
+                        ? source[product.id]!
+                        : product,
+                    sections,
+                    inCompare: store.contains(product.id),
+                    signedIn: () => _signedIn,
+                    onLogin: _login,
+                    discovery: context.read<DiscoverProvider?>(),
+                    onCompare: archived ? null : () => _remove(store, product),
+                  ),
+              onRemove: archived ? null : (p) => _remove(store, p),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  int _retry = 0;
 }

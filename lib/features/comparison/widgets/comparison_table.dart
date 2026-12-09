@@ -94,6 +94,8 @@ class _ComparisonTableState extends State<ComparisonTable> {
                               padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
                               child: Text(
                                 p.columnLabel,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: MobileType.metadataStrong.style(
                                   AppColors.brand,
                                 ),
@@ -127,7 +129,7 @@ class _ComparisonTableState extends State<ComparisonTable> {
                                   Padding(
                                     padding: const EdgeInsets.only(top: 8),
                                     child: Text(
-                                      '“Better” compares all $count selected products.',
+                                      '“Better” highlights the best available values.',
                                       textAlign: alignment,
                                       style: MobileType.body.style(
                                         AppColors.textSecondary,
@@ -247,12 +249,19 @@ class _ProductCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                SpoonFeedImage(
-                  image: product.image,
-                  label: product.image == null
-                      ? 'No image available'
-                      : product.name,
-                ),
+                if (product.image == null)
+                  const SpoonFeedImage(label: 'No image available')
+                else
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.cell),
+                    child: Image(
+                      image: product.image!,
+                      fit: BoxFit.cover,
+                      semanticLabel: product.name,
+                      errorBuilder: (_, _, _) =>
+                          const SpoonFeedImagePlaceholder(),
+                    ),
+                  ),
                 PositionedDirectional(
                   start: 8,
                   top: 6,
