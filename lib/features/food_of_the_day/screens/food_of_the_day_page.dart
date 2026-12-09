@@ -5,9 +5,11 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/app_shell.dart';
 import '../../../core/widgets/mobile_actions.dart';
 import '../../../core/widgets/mobile_feedback.dart';
 import '../../../core/widgets/mobile_layouts.dart';
+import '../../../core/widgets/mobile_navigation.dart';
 import '../models/meal_of_the_day.dart';
 import '../models/past_meal_item.dart';
 import '../services/food_of_the_day_service.dart';
@@ -38,7 +40,28 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
   @override
   void initState() {
     super.initState();
+    FoodOfTheDayService.mealStateVersion.addListener(_onMealStateChanged);
     _loadMeals();
+  }
+
+  @override
+  void dispose() {
+    FoodOfTheDayService.mealStateVersion.removeListener(_onMealStateChanged);
+    super.dispose();
+  }
+
+  void _onMealStateChanged() {
+    if (mounted) _loadMeals();
+  }
+
+  void _handleBack() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else if (context.findAncestorWidgetOfExactType<AppShell>() != null) {
+      AppShell.selectPrimary(context, PrimaryDestination.discovery);
+    } else {
+      Navigator.of(context).maybePop();
+    }
   }
 
   void _loadMeals() {
@@ -127,7 +150,7 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
       data: AppTheme.mobile,
       child: SpoonFeedSecondaryLayout(
         title: 'Meal of the Day',
-        onBack: () => Navigator.of(context).maybePop(),
+        onBack: _handleBack,
         child: FutureBuilder<MealListResponse>(
           future: _mealsFuture,
           builder: (context, snapshot) {
