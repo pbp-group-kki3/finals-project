@@ -329,25 +329,31 @@ class _ProfilePageState extends State<ProfilePage> {
                   style: MobileType.secondary.style(AppColors.textMuted),
                 ),
                 const SizedBox(height: AppSpacing.micro),
-                InkWell(
-                  onTap: () => _openEditAccount(profile),
-                  borderRadius: BorderRadius.circular(AppRadius.cell),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.edit_outlined,
-                          size: 14,
-                          color: AppColors.textBrand,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'Edit profile',
-                          style: MobileType.control.style(AppColors.textBrand),
-                        ),
-                      ],
+                // InkWell needs a Material ancestor to paint its splash.
+                Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    onTap: () => _openEditAccount(profile),
+                    borderRadius: BorderRadius.circular(AppRadius.cell),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.edit_outlined,
+                            size: 14,
+                            color: AppColors.textBrand,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'Edit profile',
+                            style: MobileType.control.style(
+                              AppColors.textBrand,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -491,41 +497,44 @@ class _ProfilePageState extends State<ProfilePage> {
               ],
             ),
             const SizedBox(height: AppSpacing.gap),
-            InkWell(
-              onTap: _isLoggingOut ? null : _confirmAndLogout,
-              borderRadius: BorderRadius.circular(AppRadius.control),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AppDimensions.touch,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.inset,
+            Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: _isLoggingOut ? null : _confirmAndLogout,
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppDimensions.touch,
                   ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        AppIcons.logout,
-                        size: AppDimensions.icon,
-                        color: AppColors.danger,
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Log out',
-                        style: MobileType.control.style(AppColors.danger),
-                      ),
-                      if (_isLoggingOut) ...[
-                        const SizedBox(width: AppSpacing.gap),
-                        const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.danger,
-                          ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.inset,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          AppIcons.logout,
+                          size: AppDimensions.icon,
+                          color: AppColors.danger,
                         ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Log out',
+                          style: MobileType.control.style(AppColors.danger),
+                        ),
+                        if (_isLoggingOut) ...[
+                          const SizedBox(width: AppSpacing.gap),
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.danger,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),

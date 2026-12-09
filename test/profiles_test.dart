@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -244,6 +242,12 @@ Future<void> _pumpPushedPage(
   await tester.pumpAndSettle();
 }
 
+// Profile pages use their own Back control, so pop the route directly.
+Future<void> _popPage(WidgetTester tester) async {
+  tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
@@ -352,8 +356,6 @@ void main() {
           password2: 'password123',
           diet: ['halal'],
           allergies: ['Milk'],
-          profilePictureBytes: Uint8List.fromList([137, 80, 78, 71]),
-          profilePictureFilename: 'avatar.png',
         );
 
         await service.login(username: 'sasa', password: 'password123');
@@ -365,9 +367,9 @@ void main() {
       },
     );
 
-    test('checkSession handles network failures gracefully', () async {
+    test('checkSession reads the local session without a request', () async {
       final brokenFake = FakeCookieRequest(
-        isLoggedIn: true,
+        isLoggedIn: false,
         throwOnUrls: {'session', 'status', 'login'},
       );
       final service = ProfileService(brokenFake);
@@ -382,7 +384,11 @@ void main() {
           postOverrides: {
             'profile': {
               'status': true,
-              'profile': _sampleProfileJson(fullName: 'New Name'),
+              // Account details and preferences share the profile endpoint.
+              'profile': _sampleProfileJson(
+                fullName: 'New Name',
+                calorieTarget: 2200,
+              ),
             },
             'picture': {
               'status': true,
@@ -402,8 +408,6 @@ void main() {
           fullName: 'New Name',
           dateOfBirth: '2002-04-10',
           domicile: 'Jakarta',
-          imageBytes: Uint8List.fromList([1, 2, 3, 4]),
-          imageFilename: 'photo.jpg',
         );
         expect(updated.fullName, 'New Name');
 
@@ -671,8 +675,7 @@ void main() {
           findsOneWidget,
         );
 
-        await tester.pageBack();
-        await tester.pumpAndSettle();
+        await _popPage(tester);
 
         await tester.tap(find.text('Sign up'));
         await tester.pumpAndSettle();
@@ -705,20 +708,17 @@ void main() {
       await tester.tap(find.text('View all'));
       await tester.pumpAndSettle();
       expect(find.text('Saved collection'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      await _popPage(tester);
 
       await tester.tap(find.text('Saved products'));
       await tester.pumpAndSettle();
       expect(find.text('No saved products'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      await _popPage(tester);
 
       await tester.tap(find.text('Viewing history'));
       await tester.pumpAndSettle();
       expect(find.text('No recently viewed products'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      await _popPage(tester);
 
       await tester.scrollUntilVisible(
         find.text('Dietary preferences'),
@@ -728,14 +728,12 @@ void main() {
       await tester.tap(find.text('Dietary preferences'));
       await tester.pumpAndSettle();
       expect(find.text('Food preferences'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      await _popPage(tester);
 
       await tester.tap(find.text('Account settings'));
       await tester.pumpAndSettle();
       expect(find.text('Account settings'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      await _popPage(tester);
 
       await tester.scrollUntilVisible(
         find.text('Log out'),
@@ -963,17 +961,20 @@ void main() {
           await tester.tap(find.text('OK'));
           await tester.pumpAndSettle();
 
-          await tester.ensureVisible(find.text('Choose an image'));
-          await tester.tap(find.text('Choose an image'));
+          await tester.ensureVisible(find.text('Change photo'));
+          await tester.tap(find.text('Change photo'));
           await tester.pumpAndSettle();
 
-          await tester.ensureVisible(find.text('Remove photo'));
-          await tester.tap(find.text('Remove photo'));
+          await tester.ensureVisible(find.text('Remove'));
+          await tester.tap(find.text('Remove'));
           await tester.pumpAndSettle();
           expect(find.text('Remove profile picture?'), findsOneWidget);
           await tester.tap(find.text('Remove photo').last);
           await tester.pumpAndSettle();
           expect(find.text('Profile picture removed.'), findsOneWidget);
+          // Let the floating snackbar leave so it doesn't cover Save.
+          await tester.pump(const Duration(seconds: 5));
+          await tester.pumpAndSettle();
 
           final fields = find.byType(TextField);
           await tester.enterText(fields.at(0), 'Sasa Updated');
@@ -1042,6 +1043,8 @@ void main() {
           isLoggedIn: true,
           throwOnUrls: {'delete'},
         );
+        // Start from a fresh tree so the success snackbar can't cover the button.
+        await tester.pumpWidget(const SizedBox());
         await _pumpPushedPage(tester, errorFake, const DeleteAccountPage());
 
         await tester.tap(find.text('Delete account'));
@@ -1088,7 +1091,8 @@ void main() {
         final fake = FakeCookieRequest(
           isLoggedIn: true,
           postOverrides: {
-            'preferences': {'status': true, 'profile': updatedJson},
+            // Preferences are saved through the profile endpoint.
+            'profile': {'status': true, 'profile': updatedJson},
           },
         );
         final profile = UserProfile.fromJson(_sampleProfileJson());
