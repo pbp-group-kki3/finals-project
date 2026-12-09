@@ -90,9 +90,7 @@ void main() {
         await t.pumpAndSettle();
       }
       expect(store.selected.map((p) => p.id), ['001', '002']);
-      // Discovery's actionable snackbar stays until the user opens or dismisses it.
-      await t.drag(find.byType(SnackBar), const Offset(0, 150));
-      await t.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
       await t.ensureVisible(find.text('Compare now'));
       await t.pumpAndSettle();
       await t.tap(find.text('Compare now'));

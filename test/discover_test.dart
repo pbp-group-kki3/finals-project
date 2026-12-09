@@ -413,7 +413,8 @@ void main() {
 
       await tester.tap(find.text('+ Compare'));
       await tester.pump();
-      expect(find.text('Added to comparison (1 of 3)'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text('1 of 3 selected'), findsOneWidget);
       expect(find.text('✓ Added'), findsOneWidget);
     });
 

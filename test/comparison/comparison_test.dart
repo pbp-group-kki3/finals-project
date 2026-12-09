@@ -429,10 +429,21 @@ void main() {
         final v = t
             .widget<ListView>(find.byKey(const ValueKey('comparison-vertical')))
             .controller!;
-        final nameY = t.getTopLeft(find.text('Ultra · Low Fat')).dy;
+        final brand = find.text('Ultra · Low Fat');
+        expect(
+          t.getTopLeft(brand).dy,
+          greaterThanOrEqualTo(
+            t.getBottomLeft(find.text(fixtureProducts.first.name)).dy,
+          ),
+        );
+        expect(
+          t.getBottomLeft(brand).dy,
+          lessThanOrEqualTo(t.getTopLeft(find.text('Details').first).dy),
+        );
+        expect(find.textContaining(RegExp(r'^PRODUCT [123]$')), findsNothing);
+        expect(t.widget<Text>(find.text('Scores')).textAlign, TextAlign.start);
         v.jumpTo(v.position.maxScrollExtent);
         await t.pump();
-        expect(t.getTopLeft(find.text('Ultra · Low Fat')).dy, nameY);
         expect(find.text('Allergens'), findsOneWidget);
         v.jumpTo(0);
         h.jumpTo(0);

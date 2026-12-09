@@ -191,8 +191,7 @@ void main() {
         await t.tap(button);
         await t.pumpAndSettle();
       }
-      await t.drag(find.byType(SnackBar), const Offset(0, 150));
-      await t.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
       await t.ensureVisible(find.text('Compare now'));
       await t.pumpAndSettle();
       await t.tap(find.text('Compare now'));
