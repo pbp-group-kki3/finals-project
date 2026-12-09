@@ -129,9 +129,16 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('No matching articles'), findsOneWidget);
 
-    await t.tap(find.text('Clear filters'));
+    expect(find.text('Clear filters'), findsNothing);
+
+    await t.enterText(find.byType(TextField), '');
     await t.pumpAndSettle();
     expect(find.text('Featured'), findsOneWidget);
+
+    controller.selectTopic(BlogTopic.sustainableShopping);
+    await t.pumpAndSettle();
+    expect(find.text('No articles in Sustainable shopping'), findsOneWidget);
+    expect(find.text('Clear filters'), findsNothing);
   });
 
   testWidgets(

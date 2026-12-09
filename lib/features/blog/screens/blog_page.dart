@@ -150,11 +150,6 @@ class _BlogPageState extends State<BlogPage> {
     );
   }
 
-  void _clearSearchAndFilters() {
-    _searchController.clear();
-    _controller.clearFilters();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Theme(
@@ -235,7 +230,6 @@ class _BlogPageState extends State<BlogPage> {
                       isSaved: _controller.isSaved,
                       onRead: _openArticle,
                       onToggleSave: _handleToggleSave,
-                      onClearFilters: _clearSearchAndFilters,
                     )
                   else
                     _DefaultFeedSections(
@@ -307,7 +301,6 @@ class _FilteredArticlesSection extends StatelessWidget {
     required this.isSaved,
     required this.onRead,
     required this.onToggleSave,
-    required this.onClearFilters,
   });
 
   final BlogTopic selectedTopic;
@@ -316,7 +309,6 @@ class _FilteredArticlesSection extends StatelessWidget {
   final bool Function(String id) isSaved;
   final ValueChanged<BlogArticle> onRead;
   final ValueChanged<BlogArticle> onToggleSave;
-  final VoidCallback onClearFilters;
 
   @override
   Widget build(BuildContext context) {
@@ -326,12 +318,11 @@ class _FilteredArticlesSection extends StatelessWidget {
           ? 'No matching articles'
           : 'No articles in ${selectedTopic.label}';
       final description = trimmedQuery.isNotEmpty
-          ? 'No articles matched "$trimmedQuery". Try another keyword or clear your filters.'
+          ? 'No articles matched "$trimmedQuery". Try another keyword.'
           : 'There are no published articles under ${selectedTopic.label} yet.';
       return SpoonFeedEmptyState(
         heading: heading,
         description: description,
-        primary: MobileAction('Clear filters', onClearFilters),
       );
     }
 
