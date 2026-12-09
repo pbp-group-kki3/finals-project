@@ -10,6 +10,11 @@ import '../../../core/widgets/app_shell.dart';
 import '../../../core/widgets/mobile_chips.dart';
 import '../../../core/widgets/mobile_search.dart';
 import '../../../core/widgets/mobile_navigation.dart';
+import '../../comparison/controllers/comparison_controller.dart';
+import '../../comparison/data/discovery_comparison_product.dart';
+import '../../comparison/screens/comparison_page.dart';
+import '../../comparison/widgets/comparison_scope.dart';
+import '../../comparison/widgets/comparison_tray.dart';
 import '../../food_of_the_day/models/meal_of_the_day.dart';
 import '../../food_of_the_day/services/food_of_the_day_service.dart';
 import '../models/product.dart';
@@ -34,13 +39,17 @@ class DiscoverPage extends StatelessWidget {
       create: (context) =>
           DiscoverProvider(ProductService(context.read<CookieRequest>()))
             ..load(),
-      child: Theme(data: AppTheme.mobile, child: const _DiscoverView()),
+      child: ComparisonScope(
+        builder: (context, store) =>
+            Theme(data: AppTheme.mobile, child: _DiscoverView(store)),
+      ),
     );
   }
 }
 
 class _DiscoverView extends StatefulWidget {
-  const _DiscoverView();
+  const _DiscoverView(this.store);
+  final ComparisonController store;
 
   @override
   State<_DiscoverView> createState() => _DiscoverViewState();
@@ -49,6 +58,41 @@ class _DiscoverView extends StatefulWidget {
 class _DiscoverViewState extends State<_DiscoverView> {
   final _controller = TextEditingController();
   MealOfTheDay? _meal;
+  late final discovery = context.read<DiscoverProvider>();
+  final _scroll = ScrollController();
+  bool _syncing = false;
+
+  void _readSelection() {
+    if (_syncing) return;
+    _syncing = true;
+    widget.store.replaceSelection(
+      discovery.compareSelection
+          .map(DiscoveryComparisonProduct.fromProduct)
+          .nonNulls,
+    );
+    _syncing = false;
+  }
+
+  void _removeDeselected() {
+    if (_syncing) return;
+    _syncing = true;
+    for (final product in discovery.compareSelection) {
+      if (!widget.store.contains(product.barcode)) {
+        discovery.toggleCompare(product);
+      }
+    }
+    _syncing = false;
+  }
+
+  void _browse() {
+    if (_scroll.hasClients) {
+      _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
+  }
 
   late final _actions = ProductActions(
     onLogin: _goToLogin,
@@ -58,11 +102,17 @@ class _DiscoverViewState extends State<_DiscoverView> {
   @override
   void initState() {
     super.initState();
+    _readSelection();
+    discovery.addListener(_readSelection);
+    widget.store.addListener(_removeDeselected);
     _loadMeal();
   }
 
   @override
   void dispose() {
+    discovery.removeListener(_readSelection);
+    widget.store.removeListener(_removeDeselected);
+    _scroll.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -91,7 +141,10 @@ class _DiscoverViewState extends State<_DiscoverView> {
     if (result.success) {
       _loadMeal();
     } else {
-      _actions.snack(context, result.message ?? 'Could not update this recipe.');
+      _actions.snack(
+        context,
+        result.message ?? 'Could not update this recipe.',
+      );
     }
   }
 
@@ -104,7 +157,22 @@ class _DiscoverViewState extends State<_DiscoverView> {
 
   void _openComparison() {
     Navigator.of(context).popUntil((route) => route.isFirst);
-    AppShell.openSecondary(context, SecondaryDestination.comparison);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (routeContext) => ChangeNotifierProvider.value(
+          value: discovery,
+          child: ComparisonPage(
+            controller: widget.store,
+            onRequestAuthentication: _goToLogin,
+            onAddProduct: () {
+              Navigator.pop(routeContext);
+              _browse();
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   void _openDetail(Product product) {
@@ -147,10 +215,39 @@ class _DiscoverViewState extends State<_DiscoverView> {
     // The floating nav bar needs 116 below the last item, plus the safe area.
     final bottom = 116 + MediaQuery.paddingOf(context).bottom;
 
-    return ListView(
+    final list = ListView(
+      controller: _scroll,
       padding: EdgeInsets.fromLTRB(gutter, 0, gutter, bottom),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: _content(provider),
+    );
+    if (provider.compareSelection.isEmpty) return list;
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        children: [
+          Expanded(child: list),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              gutter,
+              0,
+              gutter,
+              MediaQuery.paddingOf(context).bottom + 10,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: constraints.maxHeight * .45,
+              ),
+              child: SingleChildScrollView(
+                child: ComparisonTray(
+                  controller: widget.store,
+                  onCompare: _openComparison,
+                  onAddProduct: _browse,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -254,8 +351,10 @@ class _DiscoverViewState extends State<_DiscoverView> {
         const SizedBox(height: 8),
         FoodOfTheDayBanner(
           meal: _meal!,
-          onOpen: () =>
-              AppShell.openSecondary(context, SecondaryDestination.foodOfTheDay),
+          onOpen: () => AppShell.openSecondary(
+            context,
+            SecondaryDestination.foodOfTheDay,
+          ),
           onSave: _saveMeal,
         ),
       ],

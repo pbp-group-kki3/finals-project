@@ -1,3 +1,4 @@
+import 'fixture_repository.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -20,7 +21,10 @@ import 'package:spoonfed_mobile/features/comparison/screens/saved_comparisons_pa
 import 'package:spoonfed_mobile/features/comparison/widgets/comparison_tray.dart';
 
 ComparisonController lineup(int count) {
-  final store = ComparisonController();
+  final store = ComparisonController(
+    FixtureRepository(),
+    sessionIdentity: () => 'test-user',
+  );
   for (final p in fixtureProducts.take(count)) {
     store.add(p);
   }
@@ -45,6 +49,7 @@ void main() {
     'Delete and Details backgrounds align inside the card action row',
     (t) async {
       await t.pumpWidget(host(ComparisonPage(controller: lineup(2))));
+      await t.pump();
       final details = find.byType(ProductDetailsButton).first;
       final green = t.getRect(
         find.descendant(of: details, matching: find.byType(Material)).first,
@@ -67,6 +72,7 @@ void main() {
   ) async {
     final c = lineup(2);
     await t.pumpWidget(host(ComparisonPage(controller: c), member: false));
+    await t.pump();
     await t.tap(find.byType(ProductDetailsButton).first);
     await t.pumpAndSettle();
     await t.tap(find.byIcon(Icons.favorite_border));
@@ -96,15 +102,20 @@ void main() {
     final service = _FavoriteService();
     final p = Product.fromJson({'barcode': '00123', 'name': 'Milk'});
     final discovery = DiscoverProvider(service)..products = [p];
-    final c = ComparisonController()
-      ..add(DiscoveryComparisonProduct.fromProduct(p)!)
-      ..add(fixtureProducts.first);
+    final c =
+        ComparisonController(
+            FixtureRepository(),
+            sessionIdentity: () => 'test-user',
+          )
+          ..add(DiscoveryComparisonProduct.fromProduct(p)!)
+          ..add(fixtureProducts.first);
     await t.pumpWidget(
       ChangeNotifierProvider<DiscoverProvider>.value(
         value: discovery,
         child: host(ComparisonPage(controller: c)),
       ),
     );
+    await t.pump();
     await t.tap(find.byType(ProductDetailsButton).first);
     await t.pumpAndSettle();
     await t.tap(find.byIcon(Icons.favorite_border));
@@ -120,6 +131,7 @@ void main() {
     (t) async {
       final controller = lineup(3);
       await t.pumpWidget(host(ComparisonPage(controller: controller)));
+      await t.pump();
       await t.tap(find.text('Details').at(1));
       await t.pumpAndSettle();
       final dialog = find.byType(Dialog);
@@ -144,16 +156,16 @@ void main() {
       expect(controller.selected, orderedEquals(fixtureProducts));
     },
   );
-  test('Selection limits, duplicate identity and saved snapshots', () {
+  test('Selection limits, duplicate identity and saved snapshots', () async {
     final c = lineup(1);
     expect(c.add(fixtureProducts.first), SelectionResult.alreadySelected);
     expect(c.canCompare, isFalse);
-    expect(c.save('One', ''), isNull);
+    expect(await c.save('One', ''), isNull);
     c.add(fixtureProducts[1]);
     expect(c.canCompare, isTrue);
-    expect(c.save('   ', ''), isNull);
-    final id = c.save(' Pair ', 'Notes')!;
-    expect(c.save('Again', ''), id);
+    expect(await c.save('   ', ''), isNull);
+    final id = (await c.save(' Pair ', 'Notes'))!;
+    expect(await c.save('Again', ''), id);
     c.add(fixtureProducts.last);
     expect(
       c.add(const ComparisonProduct('four', 'Four', 'Four', 'Four')),
@@ -164,10 +176,10 @@ void main() {
     c.clear();
     expect(c.canCompare, isFalse);
     expect(c.record(id)!.products.length, 2);
-    expect(c.edit(id, '', ''), isFalse);
-    expect(c.edit(id, 'New', 'Note'), isTrue);
+    expect(await c.edit(id, '', ''), isFalse);
+    expect(await c.edit(id, 'New', 'Note'), isTrue);
     expect(c.record(id)!.name, 'New');
-    c.delete(id);
+    await c.delete(id);
     expect(c.saved, isEmpty);
   });
   testWidgets(
@@ -186,6 +198,7 @@ void main() {
           ),
         ),
       );
+      await t.pump();
       expect(find.text('Compare now'), findsNothing);
       c.add(fixtureProducts.first);
       await t.pump();
@@ -233,6 +246,7 @@ void main() {
             ),
           ),
         );
+        await t.pump();
         final tray = find.byType(ComparisonTray);
         expect(
           t
@@ -284,6 +298,7 @@ void main() {
       addTearDown(t.view.reset);
       final c = lineup(3);
       await t.pumpWidget(host(ComparisonPage(controller: c)));
+      await t.pump();
       final h = t
           .widget<SingleChildScrollView>(
             find.byKey(const ValueKey('comparison-horizontal')),
@@ -326,7 +341,7 @@ void main() {
       t.view.physicalSize = const Size(320, 844);
       addTearDown(t.view.reset);
       final c = lineup(2);
-      final saved = c.save('Snapshot', '');
+      final saved = await c.save('Snapshot', '');
       c.add(fixtureProducts.last);
       const sections = [
         ComparisonSection('Scores', [
@@ -346,6 +361,7 @@ void main() {
         await t.pumpWidget(
           host(ComparisonPage(controller: c, savedId: id, sections: sections)),
         );
+        await t.pump();
         expect(find.text('✓ Better'), findsOneWidget);
         for (final badge in find.text('✓ Better').evaluate()) {
           final label = find.byWidget(badge.widget);
@@ -387,6 +403,7 @@ void main() {
         await t.pumpWidget(
           host(ComparisonPage(controller: c, onDetails: (_) {})),
         );
+        await t.pump();
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
         expect(find.byType(SpoonFeedImagePlaceholder), findsNWidgets(count));
@@ -428,6 +445,7 @@ void main() {
     (t) async {
       final c = lineup(2);
       await t.pumpWidget(host(ComparisonPage(controller: c)));
+      await t.pump();
       await t.tap(find.byTooltip('Save comparison'));
       await t.pumpAndSettle();
       final submit = find.widgetWithText(FilledButton, 'Save');
@@ -448,7 +466,9 @@ void main() {
       expect(find.byTooltip('Saved comparison'), findsOneWidget);
       expect(c.saved.single.name, 'Breakfast');
       await t.pumpWidget(const SizedBox());
+      await t.pump();
       await t.pumpWidget(host(SavedComparisonsPage(controller: c)));
+      await t.pump();
       await t.pumpAndSettle();
       await t.tap(find.text('Breakfast'));
       await t.pumpAndSettle();
@@ -498,6 +518,7 @@ void main() {
           member: false,
         ),
       );
+      await t.pump();
       await t.tap(find.text('Details').first);
       expect(requested, 'ultra');
       await t.tap(find.text('Add product'));
@@ -538,6 +559,7 @@ void main() {
         ),
       ),
     );
+    await t.pump();
     await t.tap(find.text('Try again'));
     expect(retry, isTrue);
   });
