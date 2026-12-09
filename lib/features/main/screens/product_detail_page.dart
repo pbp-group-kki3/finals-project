@@ -71,9 +71,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     });
   }
 
-  Product get _product => (_detail?.product ?? widget.summary).copyWith(
-    isFavorite: _saved,
-  );
+  Product get _product =>
+      (_detail?.product ?? widget.summary).copyWith(isFavorite: _saved);
 
   Future<void> _toggleSaved() async {
     final before = _saved;
@@ -165,6 +164,63 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       );
     }
 
+    return ProductDetailBody(
+      product: product,
+      detail: detail,
+      inCompare: provider.isInCompare(product.barcode),
+      onFavorite: _toggleSaved,
+      onCompare: () => widget.actions.compare(context, product),
+      pending: _loading
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: AppColors.brand,
+                  semanticsLabel: 'Loading product details',
+                ),
+              ),
+            )
+          : detail == null
+          ? LoadFailedView(message: _error, onRetry: _load)
+          : null,
+      alternativeBuilder: (alt) => ProductCard(
+        product: alt.copyWith(
+          isFavorite: _altSaved[alt.barcode] ?? alt.isFavorite,
+        ),
+        inCompare: provider.isInCompare(alt.barcode),
+        onFavorite: () => _toggleAlternative(alt),
+        onCompare: () => widget.actions.compare(context, alt),
+        onDetails: () => _openAlternative(alt),
+      ),
+    );
+  }
+}
+
+/// Discovery's product content, embeddable without its route or network loader.
+class ProductDetailBody extends StatelessWidget {
+  const ProductDetailBody({
+    super.key,
+    required this.product,
+    required this.detail,
+    required this.inCompare,
+    this.onFavorite,
+    this.onCompare,
+    this.pending,
+    this.alternativeBuilder,
+    this.originLabel = 'Discover',
+    this.sourceLabel,
+  });
+  final Product product;
+  final ProductDetail? detail;
+  final bool inCompare;
+  final VoidCallback? onFavorite, onCompare;
+  final Widget? pending;
+  final Widget Function(Product)? alternativeBuilder;
+  final String originLabel;
+  final String? sourceLabel;
+
+  @override
+  Widget build(BuildContext context) {
     final fit = product.preferenceFit;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,14 +235,17 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(product.displayName, style: MobileType.page.style()),
-                  _Breadcrumb(name: product.displayName),
+                  _Breadcrumb(
+                    name: product.displayName,
+                    originLabel: originLabel,
+                  ),
                 ],
               ),
             ),
             SpoonFeedCollectionButton.favorite(
-              selected: _saved,
-              label: favoriteLabel(product.displayName, _saved),
-              onPressed: _toggleSaved,
+              selected: product.isFavorite,
+              label: favoriteLabel(product.displayName, product.isFavorite),
+              onPressed: onFavorite,
             ),
           ],
         ),
@@ -218,25 +277,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           PreferenceChip(fit: fit),
         ],
         const SizedBox(height: 12),
-        _CompareButton(
-          selected: provider.isInCompare(product.barcode),
-          onTap: () => widget.actions.compare(context, product),
-        ),
+        _CompareButton(selected: inCompare, onTap: onCompare),
         const SizedBox(height: 8),
-        if (_loading)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(
-              child: CircularProgressIndicator(
-                color: AppColors.brand,
-                semanticsLabel: 'Loading product details',
-              ),
-            ),
-          )
-        else if (detail == null)
-          LoadFailedView(message: _error, onRetry: _load)
-        else
-          ..._panels(detail),
+        ?pending,
+        if (detail case final loaded?) ..._panels(loaded),
       ],
     );
   }
@@ -255,7 +299,12 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             height: 12,
             color: AppColors.textSecondary.withValues(alpha: 0.45),
           ),
-        Text('Barcode ${product.barcode}', style: style),
+        Text(
+          product.barcode.isEmpty
+              ? 'Barcode unavailable'
+              : 'Barcode ${product.barcode}',
+          style: style,
+        ),
       ],
     );
   }
@@ -275,10 +324,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         children: [
           Row(
             children: [
-              Text(
-                'Grade ${product.grade}',
-                style: MobileType.control.style(),
-              ),
+              Text('Grade ${product.grade}', style: MobileType.control.style()),
               Container(
                 width: 1,
                 height: 12,
@@ -347,7 +393,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           // The API doesn't return these yet; Figma keeps the rows visible.
           const PanelRow(label: 'Carbon footprint', value: 'Not available'),
           const PanelRow(label: 'Packaging', value: 'Not available'),
-          const PanelRow(label: 'Origin of ingredients', value: 'Not available'),
+          const PanelRow(
+            label: 'Origin of ingredients',
+            value: 'Not available',
+          ),
         ],
       ),
       const SizedBox(height: 8),
@@ -360,22 +409,13 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         )
       else
         for (final alt in detail.alternatives) ...[
-          ProductCard(
-            product: alt.copyWith(
-              isFavorite: _altSaved[alt.barcode] ?? alt.isFavorite,
-            ),
-            inCompare: context.watch<DiscoverProvider>().isInCompare(
-              alt.barcode,
-            ),
-            onFavorite: () => _toggleAlternative(alt),
-            onCompare: () => widget.actions.compare(context, alt),
-            onDetails: () => _openAlternative(alt),
-          ),
+          if (alternativeBuilder != null) alternativeBuilder!(alt),
           const SizedBox(height: 8),
         ],
       Text(
-        'Source: Open Food Facts, product ${product.barcode}. '
-        'Values are per ${detail.nutritionUnit} as sold.',
+        sourceLabel ??
+            'Source: Open Food Facts, product ${product.barcode}. '
+                'Values are per ${detail.nutritionUnit} as sold.',
         style: MobileType.metadata.style(AppColors.textTertiary),
       ),
     ];
@@ -393,9 +433,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 }
 
 class _Breadcrumb extends StatelessWidget {
-  const _Breadcrumb({required this.name});
+  const _Breadcrumb({required this.name, required this.originLabel});
 
-  final String name;
+  final String name, originLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -407,13 +447,18 @@ class _Breadcrumb extends StatelessWidget {
         InkWell(
           onTap: () => Navigator.maybePop(context),
           child: Text(
-            'Discover',
+            originLabel,
             style: MobileType.supporting.style(AppColors.textBrand),
           ),
         ),
         Text('/', style: muted),
         Flexible(
-          child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: muted,
+          ),
         ),
       ],
     );
@@ -424,7 +469,7 @@ class _CompareButton extends StatelessWidget {
   const _CompareButton({required this.selected, required this.onTap});
 
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
