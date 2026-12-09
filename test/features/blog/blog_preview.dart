@@ -3,7 +3,7 @@ import 'package:spoonfed_mobile/core/theme/app_theme.dart';
 import 'package:spoonfed_mobile/core/widgets/mobile_layouts.dart';
 import 'package:spoonfed_mobile/core/widgets/mobile_navigation.dart';
 import 'package:spoonfed_mobile/features/blog/controllers/blog_controller.dart';
-import 'package:spoonfed_mobile/features/blog/data/blog_fixtures.dart';
+import 'blog_fixtures.dart';
 import 'package:spoonfed_mobile/features/blog/screens/blog_page.dart';
 
 /// Isolated development preview for the Blog module.
@@ -30,7 +30,7 @@ class BlogPreviewShell extends StatefulWidget {
 }
 
 class _BlogPreviewShellState extends State<BlogPreviewShell> {
-  final BlogController _controller = BlogController();
+  final BlogController _controller = fixtureController();
   _PreviewPreset _preset = _PreviewPreset.author;
 
   @override

@@ -5,7 +5,7 @@ import 'package:spoonfed_mobile/features/blog/models/blog_article.dart';
 void main() {
   group('BlogController local state', () {
     test('filters by search query across title, summary, and author', () {
-      final controller = BlogController();
+      final controller = fixtureController();
 
       controller.setSearchQuery('cauliflower');
       expect(
@@ -27,7 +27,7 @@ void main() {
     });
 
     test('filters by topic and supports empty topic state', () {
-      final controller = BlogController();
+      final controller = fixtureController();
 
       controller.selectTopic(BlogTopic.nutritionLabels);
       expect(controller.filteredArticles.map((a) => a.id), [
@@ -42,7 +42,7 @@ void main() {
     });
 
     test('toggles saved article state only when authenticated', () {
-      final controller = BlogController(isAuthenticated: true);
+      final controller = fixtureController(isAuthenticated: true);
 
       expect(controller.isSaved('mock-cauliflower'), isFalse);
       expect(controller.toggleSaved('mock-cauliflower'), isTrue);
@@ -58,7 +58,7 @@ void main() {
     });
 
     test('supports creating, editing, and deleting local articles', () {
-      final controller = BlogController(
+      final controller = fixtureController(
         isAuthenticated: true,
         currentUsername: 'Qeela',
       );
@@ -94,7 +94,7 @@ void main() {
     });
 
     test('handles empty-state transitions cleanly', () {
-      final controller = BlogController();
+      final controller = fixtureController();
       expect(controller.allArticles, isNotEmpty);
 
       controller.replaceArticles(const []);
@@ -105,7 +105,7 @@ void main() {
     });
 
     test('validates comment and reply inputs and isolates comment likes', () {
-      final controller = BlogController(
+      final controller = fixtureController(
         initialArticles: BlogFixtures.initialArticles(),
         isAuthenticated: true,
         currentUsername: 'Qeela',
@@ -146,7 +146,7 @@ void main() {
     });
 
     test('manages loading and error states distinctly from empty states', () {
-      final controller = BlogController();
+      final controller = fixtureController();
 
       controller.setLoading(true);
       expect(controller.isLoading, isTrue);
