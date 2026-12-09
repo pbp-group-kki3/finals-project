@@ -7,7 +7,11 @@ import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/widgets/mobile_actions.dart';
 import '../../../core/widgets/mobile_feedback.dart';
 import '../../../core/widgets/mobile_layouts.dart';
+import '../../main/models/product.dart';
+import '../../main/screens/product_detail_page.dart';
+import '../../main/widgets/product_actions.dart';
 import '../models/history_item.dart';
+import 'login_page.dart';
 import '../services/profile_service.dart';
 import '../widgets/spoonfed_widgets.dart';
 
@@ -26,7 +30,7 @@ class _ViewingHistoryPageState extends State<ViewingHistoryPage> {
   bool _isClearing = false;
   String? _errorMessage;
   List<HistoryItem> _items = const [];
-  int? _selectedId;
+
 
   @override
   void initState() {
@@ -46,7 +50,6 @@ class _ViewingHistoryPageState extends State<ViewingHistoryPage> {
       if (!mounted) return;
       setState(() {
         _items = items;
-        _selectedId = items.isNotEmpty ? items.first.id : null;
       });
     } on ProfileApiException catch (e) {
       if (!mounted) return;
@@ -61,14 +64,25 @@ class _ViewingHistoryPageState extends State<ViewingHistoryPage> {
     }
   }
 
-  Future<void> _removeSelectedItem() async {
-    if (_items.isEmpty) return;
-    final targetId = _selectedId ?? _items.first.id;
-    final target = _items.firstWhere(
-      (item) => item.id == targetId,
-      orElse: () => _items.first,
+  Future<void> _openProduct(HistoryItem item) async {
+    final barcode = item.barcode.trim();
+    if (barcode.isEmpty) return;
+    final navigator = Navigator.of(context);
+    final summary = Product.fromJson({'barcode': barcode, 'name': item.productName});
+    await navigator.push<void>(
+      MaterialPageRoute(
+        builder: (_) => ProductDetailPage(
+          summary: summary,
+          actions: ProductActions(onLogin: () {
+            navigator.push<bool>(MaterialPageRoute(builder: (_) => const LoginPage()));
+          }),
+        ),
+      ),
     );
+    if (mounted) await _loadHistory();
+  }
 
+  Future<void> _removeItem(HistoryItem target) async {
     setState(() => _isRemoving = true);
     try {
       final service = ProfileService(context.read<CookieRequest>());
@@ -76,7 +90,6 @@ class _ViewingHistoryPageState extends State<ViewingHistoryPage> {
       if (!mounted) return;
       setState(() {
         _items = _items.where((item) => item.id != target.id).toList();
-        _selectedId = _items.isNotEmpty ? _items.first.id : null;
       });
       showSpoonFeedSnackBar(context, 'Item removed from history.');
     } on ProfileApiException catch (e) {
@@ -114,7 +127,6 @@ class _ViewingHistoryPageState extends State<ViewingHistoryPage> {
       if (!mounted) return;
       setState(() {
         _items = const [];
-        _selectedId = null;
       });
       showSpoonFeedSnackBar(context, 'History cleared successfully.');
     } on ProfileApiException catch (e) {
@@ -175,23 +187,22 @@ class _ViewingHistoryPageState extends State<ViewingHistoryPage> {
                 ),
               ] else ...[
                 ..._items.map((item) {
-                  final isSelected = item.id == _selectedId;
+                  final busy = _isRemoving || _isClearing;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.gap),
                     child: SpoonFeedListItem(
                       title: item.productName,
                       detail: item.subtitle,
-                      selected: isSelected && _items.length > 1,
-                      onTap: () => setState(() => _selectedId = item.id),
+                      onTap: busy || item.barcode.trim().isEmpty ? null : () => _openProduct(item),
+                      trailing: IconButton(
+                        tooltip: 'Remove ${item.productName} from history',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: busy ? null : () => _removeItem(item),
+                      ),
                     ),
                   );
                 }),
                 SpoonFeedActionRow(
-                  secondary: MobileAction(
-                    'Remove history item',
-                    (_isRemoving || _isClearing) ? null : _removeSelectedItem,
-                    style: MobileActionStyle.secondary,
-                  ),
                   primary: MobileAction(
                     'Clear history',
                     (_isRemoving || _isClearing)

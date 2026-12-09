@@ -34,15 +34,17 @@ class DiscoverPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final view = ComparisonScope(
+      builder: (context, store) => Theme(data: AppTheme.mobile, child: _DiscoverView(store)),
+    );
+    final hasSharedStore = context.select<DiscoverProvider?, bool>((store) => store != null);
+    if (hasSharedStore) return view;
+    // Standalone previews and tests can still mount Discovery with just a session.
     return ChangeNotifierProvider<DiscoverProvider>(
-      // Popular products load as soon as the tab is first built.
       create: (context) =>
           DiscoverProvider(ProductService(context.read<CookieRequest>()))
             ..load(),
-      child: ComparisonScope(
-        builder: (context, store) =>
-            Theme(data: AppTheme.mobile, child: _DiscoverView(store)),
-      ),
+      child: view,
     );
   }
 }
