@@ -38,6 +38,7 @@ class ComparisonSection {
   final List<ComparisonMetric> metrics;
 }
 
+/// Stores lineup metadata and product identities. Reopening fetches the latest metrics.
 class SavedComparison {
   SavedComparison(
     this.id,
@@ -68,6 +69,7 @@ class ComparisonResult {
   final List<ComparisonSection> sections;
   final List<String> unavailable;
 
+  /// Pairs each metric cell with its product barcode in the response order.
   factory ComparisonResult.fromJson(
     Map<String, dynamic> json, {
     required List<String> requested,

@@ -1,5 +1,6 @@
 import 'comparison_models.dart';
 
+/// Sample products for exercising two- and three-column layouts in Comparison tests.
 const fixtureProducts = [
   ComparisonProduct(
     'ultra',

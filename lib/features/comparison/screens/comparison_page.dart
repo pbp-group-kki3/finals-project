@@ -22,6 +22,7 @@ import '../widgets/comparison_table.dart';
 import 'comparison_form.dart';
 import 'comparison_product_details.dart';
 
+/// Shows the active selection, or reopens a saved lineup when [savedId] is set.
 class ComparisonPage extends StatefulWidget {
   const ComparisonPage({
     super.key,

@@ -5,6 +5,7 @@ import '../../../core/theme/mobile_type.dart';
 import '../controllers/comparison_controller.dart';
 import '../services/comparison_models.dart';
 
+/// Shows Discovery’s selected products and enables Compare once the lineup has at least two.
 class ComparisonTray extends StatelessWidget {
   const ComparisonTray({
     super.key,
