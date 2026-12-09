@@ -7,8 +7,7 @@ import '../../../core/theme/mobile_type.dart';
 import '../../../core/widgets/mobile_actions.dart';
 import '../../../core/widgets/mobile_feedback.dart';
 
-/// Wraps profile routes with [AppTheme.mobile] so controls and inputs share
-/// the core theme tokens without requiring global theme changes.
+
 class SpoonFeedProfileTheme extends StatelessWidget {
   final Widget child;
 
@@ -40,8 +39,7 @@ class SpoonFeedFooter extends StatelessWidget {
   }
 }
 
-/// White surface card (`AppRadius.control`) used for single navigation rows,
-/// saved items, categories, preferences summaries, and history entries.
+
 class SpoonFeedListItem extends StatelessWidget {
   final String title;
   final String detail;
@@ -116,8 +114,7 @@ class SpoonFeedMenuEntry {
   });
 }
 
-/// Grouped white menu card used on the authenticated Profile screen (`Your collection`
-/// and `Preferences & settings`).
+
 class SpoonFeedGroupedMenuCard extends StatelessWidget {
   final List<SpoonFeedMenuEntry> entries;
 
@@ -182,7 +179,7 @@ class SpoonFeedGroupedMenuCard extends StatelessWidget {
   }
 }
 
-/// Soft red validation / error feedback card (`AppColors.dangerSubtle`).
+
 class SpoonFeedDangerNotice extends StatelessWidget {
   final String message;
 
@@ -202,7 +199,7 @@ class SpoonFeedDangerNotice extends StatelessWidget {
   }
 }
 
-/// Labeled text/password input styled with [AppTheme.mobile] tokens.
+
 class SpoonFeedTextField extends StatelessWidget {
   final String label;
   final String placeholder;
@@ -384,8 +381,7 @@ class SpoonFeedPickerField extends StatelessWidget {
   }
 }
 
-/// Anchored bottom bar with vertically stacked [MobileAction] buttons used in
-/// Authentication flows (Login, Sign up Step 1, Account validation, Account created).
+
 class SpoonFeedStackedActions extends StatelessWidget {
   final MobileAction primary;
   final MobileAction? secondary;
@@ -429,7 +425,6 @@ class SpoonFeedStackedActions extends StatelessWidget {
   }
 }
 
-/// Three-step progress indicator (`STEP X OF 3`) used in [RegisterPage].
 class SpoonFeedStepProgress extends StatelessWidget {
   final int currentStep;
   final int totalSteps;
@@ -472,7 +467,6 @@ class SpoonFeedStepProgress extends StatelessWidget {
   }
 }
 
-/// Soft red outlined button used for `Delete account` on [AccountSettingsPage].
 class SpoonFeedDangerSubtleButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -507,7 +501,6 @@ class SpoonFeedDangerSubtleButton extends StatelessWidget {
   }
 }
 
-/// Reusable confirmation dialog backed by [showSpoonFeedDialog] and [SpoonFeedDialog].
 Future<bool> showSpoonFeedConfirmDialog(
   BuildContext context, {
   required String title,
