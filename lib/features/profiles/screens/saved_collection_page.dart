@@ -149,9 +149,7 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
     }
 
     final removed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => SavedMealPage(savedMeal: matched!),
-      ),
+      MaterialPageRoute(builder: (_) => SavedMealPage(savedMeal: matched!)),
     );
     if (removed == true && mounted) {
       _loadSavedItems();
@@ -159,10 +157,7 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
   }
 
   (String, String) _emptyCopyFor(String category) => switch (category) {
-    'product' => (
-      'No saved products',
-      'Your saved products will appear here.',
-    ),
+    'product' => ('No saved products', 'Your saved products will appear here.'),
     'comparison' => (
       'No saved comparisons',
       'Save a comparison to find it here.',
@@ -221,25 +216,14 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
                   heading: emptyHeading,
                   description: emptyDescription,
                 ),
-                if (!isAll) ...[
+                if (!isAll && widget.onDiscoverProducts != null) ...[
                   const SizedBox(height: AppSpacing.gap),
-                  if (widget.onDiscoverProducts != null) ...[
-                    SizedBox(
-                      width: double.infinity,
-                      child: MobileAction('Discover products', () {
-                        Navigator.of(context).pop();
-                        widget.onDiscoverProducts?.call();
-                      }),
-                    ),
-                    const SizedBox(height: AppSpacing.gap),
-                  ],
                   SizedBox(
                     width: double.infinity,
-                    child: MobileAction(
-                      'All categories',
-                      _openCategories,
-                      style: MobileActionStyle.secondary,
-                    ),
+                    child: MobileAction('Discover products', () {
+                      Navigator.of(context).pop();
+                      widget.onDiscoverProducts?.call();
+                    }),
                   ),
                 ],
               ] else ...[
@@ -255,15 +239,6 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
                     ),
                   ),
                 ),
-                if (!isAll)
-                  SizedBox(
-                    width: double.infinity,
-                    child: MobileAction(
-                      'All categories',
-                      _openCategories,
-                      style: MobileActionStyle.secondary,
-                    ),
-                  ),
               ],
             ],
           ),
