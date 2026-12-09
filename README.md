@@ -46,6 +46,7 @@ With the app, users can:
 | PWS deployment · API base URL | TBD |
 | Figma design | [SpoonFeed Mobile Wireframes](https://www.figma.com/design/CPywGGQPpltri1IsAXi0hK/PBP-MIDTERM-PROJECT---KKI-KELOMPOK-3?node-id=1122-10105) |
 | APK · GitHub Release | [v1.0.1](https://github.com/pbp-group-kki3/finals-project/releases/tag/v1.0.1) |
+| Project video | [Watch on Google Drive](https://drive.google.com/file/d/15hWDy_vV4Wg246AZg3dpvE3FhtOKtw1p/view?usp=sharing) |
 
 ---
 
@@ -506,6 +507,13 @@ flutter test
 **What was corrected or verified by hand**
 
 - The save error was reproduced by Alyssa in Chrome, and the exact message was shared so the cause could be investigated: the backend rejected requests coming from `localhost:7357`.
+- The save form was tested by Alyssa with a comparison name and the optional notes left blank. When the save failed, the dialog stayed open with the name still filled in and the error message below the notes field.
+- The “Better” highlights were checked by Alyssa row by row to see whether the app highlighted the same products as the website for each metric.
+- Alyssa traced a Product Details issue in the running preview. Tapping Details showed a “Product details requested…” message at the bottom of the screen. The button was corrected to open an overlay for the selected product.
+- Alyssa compared the overlay with Becca’s Discovery detail page and spotted missing content, including the product photo and score tiles. Comparison was updated to reuse Discovery’s detail layout inside the overlay.
+- Alyssa caught a button alignment issue that the existing tests had missed. A screenshot showed the gray delete button extending above and below the green Details button. The background was corrected, and a regression test now checks both visible edges.
+- Alyssa reviewed the overlay’s close controls and requested the removal of the duplicate Close details button at the bottom. The top-right × remains available while scrolling.
+
 
 ### 🧪 Testing
 
@@ -586,8 +594,6 @@ flutter test
 ## 🤖 Team AI Disclosure
 
 AI was used as a planning and coding assistant. Every AI suggestion was reviewed by a team member, and AI tools never committed, pushed or merged code. Each member's own use of AI, and what they checked by hand, is described in their section above.
-
-<!-- TODO (team): additional details about the team's AI use -->
 
 ---
 
