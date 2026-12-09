@@ -3,7 +3,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
 import '../controllers/comparison_controller.dart';
-import '../data/comparison_models.dart';
+import '../services/comparison_models.dart';
 
 class ComparisonTray extends StatelessWidget {
   const ComparisonTray({

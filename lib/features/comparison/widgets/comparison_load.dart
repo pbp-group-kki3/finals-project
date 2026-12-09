@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../data/comparison_api.dart';
+import '../services/comparison_api.dart';
 
 /// A new key identifies a new lineup, record, or account. Late responses
 /// belong to the previous widget and cannot populate the new screen.

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/mobile_controls.dart';
 import '../../../core/theme/mobile_tokens.dart';
-import '../data/comparison_models.dart';
-import '../data/comparison_api.dart';
+import '../services/comparison_models.dart';
+import '../services/comparison_api.dart';
 
 class ComparisonForm extends StatefulWidget {
   const ComparisonForm({super.key, this.record, required this.submit});

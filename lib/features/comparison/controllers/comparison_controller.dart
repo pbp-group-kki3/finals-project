@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import '../data/comparison_api.dart';
-import '../data/comparison_models.dart';
+import '../services/comparison_api.dart';
+import '../services/comparison_models.dart';
 
 enum SelectionResult { added, alreadySelected, limitReached }
 
