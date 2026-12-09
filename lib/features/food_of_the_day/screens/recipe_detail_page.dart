@@ -13,6 +13,7 @@ import '../widgets/comment_section.dart';
 import '../widgets/figma_buttons.dart';
 import '../widgets/ingredients_panel.dart';
 import '../widgets/instructions_panel.dart';
+import '../widgets/login_prompt_dialog.dart';
 import '../widgets/nutrition_panel.dart';
 
 /// Recipe detail & inline discussion matching Figma `03 — Food of the Day` (`1147:11196`).
@@ -63,9 +64,17 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
 
   Future<void> _handleToggleSave() async {
     if (_currentMeal == null || _isSaving) return;
+    final request = context.read<CookieRequest>();
+    if (!request.loggedIn) {
+      final loggedIn = await promptFoodOfTheDayLogin(
+        context,
+        description: 'Log in to save meals to your collection.',
+      );
+      if (loggedIn && mounted) _loadMeal();
+      return;
+    }
     setState(() => _isSaving = true);
 
-    final request = context.read<CookieRequest>();
     final service = FoodOfTheDayService(request);
     final result = await service.toggleSaveMeal(
       _currentMeal!.id,
@@ -102,9 +111,17 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
 
   Future<void> _handlePostComment(String text) async {
     if (_currentMeal == null || _isSubmittingComment) return;
+    final request = context.read<CookieRequest>();
+    if (!request.loggedIn) {
+      final loggedIn = await promptFoodOfTheDayLogin(
+        context,
+        description: 'Log in to post a comment on this recipe.',
+      );
+      if (loggedIn && mounted) _loadMeal();
+      return;
+    }
     setState(() => _isSubmittingComment = true);
 
-    final request = context.read<CookieRequest>();
     final service = FoodOfTheDayService(request);
     final result = await service.postComment(_currentMeal!.id, text);
 

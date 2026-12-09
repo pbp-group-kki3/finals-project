@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:spoonfed_mobile/main.dart';
 import 'package:spoonfed_mobile/core/widgets/app_shell.dart';
 import 'package:spoonfed_mobile/core/widgets/mobile_navigation.dart';
+import 'package:spoonfed_mobile/features/comparison/screens/comparison_page.dart';
 import 'package:spoonfed_mobile/features/main/screens/discover_page.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/models/past_meal_item.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/models/recipe_detail.dart';
@@ -42,7 +43,7 @@ void main() {
       SecondaryDestination.comparison,
     );
     await tester.pump();
-    expect(find.text('Comparison Module'), findsOneWidget);
+    expect(find.byType(ComparisonPage), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(find.text('Discover products'), findsOneWidget);

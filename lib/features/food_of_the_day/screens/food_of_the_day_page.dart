@@ -14,6 +14,7 @@ import '../models/meal_of_the_day.dart';
 import '../models/past_meal_item.dart';
 import '../services/food_of_the_day_service.dart';
 import '../widgets/figma_buttons.dart';
+import '../widgets/login_prompt_dialog.dart';
 import '../widgets/meal_hero_card.dart';
 import 'past_meals_page.dart';
 import 'recipe_detail_page.dart';
@@ -84,9 +85,17 @@ class _FoodOfTheDayPageState extends State<FoodOfTheDayPage> {
   Future<void> _handleToggleSave() async {
     final meal = _todayMeal;
     if (meal == null || _isSaving) return;
+    final request = context.read<CookieRequest>();
+    if (!request.loggedIn) {
+      final loggedIn = await promptFoodOfTheDayLogin(
+        context,
+        description: 'Log in to save meals to your collection.',
+      );
+      if (loggedIn && mounted) _loadMeals();
+      return;
+    }
     setState(() => _isSaving = true);
 
-    final request = context.read<CookieRequest>();
     final service = FoodOfTheDayService(request);
     final result = await service.toggleSaveMeal(
       meal.id,
