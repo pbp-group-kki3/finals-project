@@ -94,10 +94,7 @@ class _DiscoverViewState extends State<_DiscoverView> {
     }
   }
 
-  late final _actions = ProductActions(
-    onLogin: _goToLogin,
-    onOpenComparison: _openComparison,
-  );
+  late final _actions = ProductActions(onLogin: _goToLogin);
 
   @override
   void initState() {
