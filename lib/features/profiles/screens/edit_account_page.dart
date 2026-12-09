@@ -33,6 +33,12 @@ class _EditAccountPageState extends State<EditAccountPage> {
   bool _isRemovingPhoto = false;
   String? _errorMessage;
 
+  bool get _hasRemotePhoto =>
+      _profile.profilePictureUrl != null &&
+      _profile.profilePictureUrl!.trim().isNotEmpty;
+
+  bool get _hasPhoto => _pickedImageBytes != null || _hasRemotePhoto;
+
   @override
   void initState() {
     super.initState();
@@ -49,7 +55,6 @@ class _EditAccountPageState extends State<EditAccountPage> {
     super.dispose();
   }
 
-  /// Opens a calendar picker capped at today, matching Django's future-date rule.
   Future<void> _pickDateOfBirth() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -73,7 +78,6 @@ class _EditAccountPageState extends State<EditAccountPage> {
     }
   }
 
-  /// Lets the user choose a new profile photo from the device gallery.
   Future<void> _pickImage() async {
     try {
       final picker = ImagePicker();
@@ -99,9 +103,8 @@ class _EditAccountPageState extends State<EditAccountPage> {
     }
   }
 
-  /// Confirms and removes the stored profile picture on Django.
   Future<void> _removePhoto() async {
-    if (_pickedImageBytes != null && _profile.profilePictureUrl == null) {
+    if (_pickedImageBytes != null && !_hasRemotePhoto) {
       setState(() {
         _pickedImageBytes = null;
         _pickedImageName = null;
@@ -180,10 +183,74 @@ class _EditAccountPageState extends State<EditAccountPage> {
     }
   }
 
+  Widget _buildAvatarPlaceholder() {
+    return Container(
+      width: 104,
+      height: 104,
+      decoration: const BoxDecoration(
+        color: Color(0xFFE5E7EB),
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: const Icon(Icons.person, size: 52, color: Color(0xFF9CA3AF)),
+    );
+  }
+
+  Widget _buildProfileAvatar() {
+    Widget content;
+    if (_pickedImageBytes != null) {
+      content = Image.memory(
+        _pickedImageBytes!,
+        width: 104,
+        height: 104,
+        fit: BoxFit.cover,
+      );
+    } else if (_hasRemotePhoto) {
+      content = Image.network(
+        _profile.profilePictureUrl!,
+        width: 104,
+        height: 104,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _buildAvatarPlaceholder(),
+      );
+    } else {
+      content = _buildAvatarPlaceholder();
+    }
+
+    return SizedBox(width: 104, height: 104, child: ClipOval(child: content));
+  }
+
+  Widget _buildRemoveButton() {
+    final enabled = _hasPhoto && !_isRemovingPhoto && !_isSaving;
+
+    return SizedBox(
+      width: 152,
+      child: OutlinedButton(
+        onPressed: enabled ? _removePhoto : null,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: const Color(0xFFFDF2F2),
+          disabledBackgroundColor: const Color(0xFFF9FAFB),
+          foregroundColor: const Color(0xFFDC2626),
+          disabledForegroundColor: const Color(0xFF9CA3AF),
+          side: BorderSide(
+            color: enabled ? const Color(0xFFFECACA) : const Color(0xFFE5E7EB),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        child: const Text(
+          'Remove',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final hasPhoto =
-        _pickedImageBytes != null || _profile.profilePictureUrl != null;
+    final busy = _isSaving || _isRemovingPhoto;
 
     return SpoonFeedProfileTheme(
       child: SpoonFeedSecondaryLayout(
@@ -209,6 +276,25 @@ class _EditAccountPageState extends State<EditAccountPage> {
                 SpoonFeedDangerNotice(message: _errorMessage!),
                 const SizedBox(height: AppSpacing.gap),
               ],
+              Center(
+                child: Column(
+                  children: [
+                    _buildProfileAvatar(),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: 152,
+                      child: MobileAction(
+                        'Change photo',
+                        busy ? null : _pickImage,
+                        style: MobileActionStyle.secondary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _buildRemoveButton(),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.section),
               SpoonFeedTextField(
                 label: 'Full name',
                 placeholder: 'Sasa',
@@ -230,23 +316,6 @@ class _EditAccountPageState extends State<EditAccountPage> {
                 placeholder: 'Jakarta',
                 controller: _domicileController,
                 compactLabel: true,
-              ),
-              const SizedBox(height: AppSpacing.gap),
-              SpoonFeedPickerField(
-                label: 'Profile picture',
-                valueText: _pickedImageName ?? 'Choose an image',
-                isPlaceholder: _pickedImageName == null,
-                leadingIcon: Icons.file_upload_outlined,
-                onTap: _pickImage,
-              ),
-              const SizedBox(height: AppSpacing.gap),
-              SizedBox(
-                width: double.infinity,
-                child: MobileAction(
-                  'Remove photo',
-                  hasPhoto && !_isRemovingPhoto ? _removePhoto : null,
-                  style: MobileActionStyle.secondary,
-                ),
               ),
             ],
           ),
