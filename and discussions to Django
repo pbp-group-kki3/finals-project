@@ -1,0 +1,17 @@
+warning: in the working copy of 'lib/features/blog/controllers/blog_controller.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/features/blog/models/blog_article.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/features/blog/screens/article_detail_page.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/features/blog/screens/article_form_page.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/features/blog/screens/blog_page.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/features/blog/widgets/comment_composer.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/features/blog/widgets/comment_item.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/features/blog/widgets/delete_article_dialog.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/features/blog/widgets/reply_composer.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/features/blog/widgets/saved_articles_list.dart', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'linux/flutter/generated_plugin_registrant.cc', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'linux/flutter/generated_plugin_registrant.h', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'linux/flutter/generated_plugins.cmake', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'macos/Flutter/GeneratedPluginRegistrant.swift', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'windows/flutter/generated_plugin_registrant.cc', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'windows/flutter/generated_plugin_registrant.h', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'windows/flutter/generated_plugins.cmake', LF will be replaced by CRLF the next time Git touches it
