@@ -13,6 +13,7 @@ import 'package:spoonfed_mobile/features/food_of_the_day/screens/food_of_the_day
 import 'package:spoonfed_mobile/features/food_of_the_day/screens/past_meals_page.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/screens/saved_meal_page.dart';
 import 'package:spoonfed_mobile/features/food_of_the_day/widgets/comment_section.dart';
+import 'package:spoonfed_mobile/features/meal_plan/screens/meal_plan_page.dart';
 
 void main() {
   testWidgets('Shell preserves four primary and two secondary destinations', (
@@ -22,7 +23,7 @@ void main() {
     for (final tab in PrimaryDestination.values) {
       expect(find.bySemanticsLabel(tab.label), findsOneWidget);
       await tester.tap(find.bySemanticsLabel(tab.label));
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(
         tester
             .widget<SpoonFeedFloatingNavBar>(
@@ -35,7 +36,7 @@ void main() {
     expect(find.byType(Drawer), findsNothing);
     expect(find.byIcon(Icons.menu), findsNothing);
     await tester.tap(find.byIcon(PrimaryDestination.discovery.icon));
-    await tester.pumpAndSettle();
+    await tester.pump();
     AppShell.openSecondary(
       tester.element(find.byType(DiscoverPage)),
       SecondaryDestination.comparison,
@@ -50,11 +51,20 @@ void main() {
       SecondaryDestination.foodOfTheDay,
     );
     await tester.pump();
+    expect(find.text('Meal of the Day'), findsOneWidget);
+    await tester.tap(find.text('Back'));
+    await tester.pump();
+    expect(find.text('Discover products'), findsOneWidget);
+    AppShell.openSecondary(
+      tester.element(find.byType(DiscoverPage)),
+      SecondaryDestination.foodOfTheDay,
+    );
+    await tester.pump();
     tester
         .widget<FoodOfTheDayPage>(find.byType(FoodOfTheDayPage))
         .onBrowseRecipes!();
     await tester.pump();
-    expect(find.text('Meal Plan Module'), findsOneWidget);
+    expect(find.byType(MealPlanPage), findsOneWidget);
   });
 
   testWidgets('CommentSection renders inline composer and empty state card', (

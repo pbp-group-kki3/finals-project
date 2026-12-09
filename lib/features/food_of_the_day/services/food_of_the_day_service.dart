@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import '../../../core/config/api_config.dart';
 import '../models/meal_of_the_day.dart';
@@ -35,6 +36,9 @@ class ServiceResult<T> {
 }
 
 class FoodOfTheDayService {
+  /// Notifies listeners (e.g. Discover banner & FoodOfTheDayPage) when saved state changes.
+  static final ValueNotifier<int> mealStateVersion = ValueNotifier<int>(0);
+
   final CookieRequest request;
 
   FoodOfTheDayService(this.request);
@@ -141,6 +145,7 @@ class FoodOfTheDayService {
         final bool isSaved = response['saved'] as bool;
         final String message = response['message'] as String? ??
             (isSaved ? 'Meal saved to your profile!' : 'Meal removed from your Saved collection.');
+        mealStateVersion.value++;
         return ServiceResult.ok(isSaved, message);
       }
       return ServiceResult.fail('Failed to update bookmark.');

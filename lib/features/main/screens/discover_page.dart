@@ -58,11 +58,13 @@ class _DiscoverViewState extends State<_DiscoverView> {
   @override
   void initState() {
     super.initState();
+    FoodOfTheDayService.mealStateVersion.addListener(_loadMeal);
     _loadMeal();
   }
 
   @override
   void dispose() {
+    FoodOfTheDayService.mealStateVersion.removeListener(_loadMeal);
     _controller.dispose();
     super.dispose();
   }
@@ -88,9 +90,7 @@ class _DiscoverViewState extends State<_DiscoverView> {
       request,
     ).toggleSaveMeal(meal.id, recipeTitle: meal.recipe?.title);
     if (!mounted) return;
-    if (result.success) {
-      _loadMeal();
-    } else {
+    if (!result.success) {
       _actions.snack(context, result.message ?? 'Could not update this recipe.');
     }
   }
