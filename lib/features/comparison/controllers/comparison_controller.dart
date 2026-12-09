@@ -4,6 +4,7 @@ import '../services/comparison_models.dart';
 
 enum SelectionResult { added, alreadySelected, limitReached }
 
+/// Tracks the active lineup and the saved comparisons for the current account.
 class ComparisonController extends ChangeNotifier {
   ComparisonController(
     this.repository, {
@@ -53,6 +54,7 @@ class ComparisonController extends ChangeNotifier {
     _changed();
   }
 
+  // A response from a previous login must never populate the new account’s collection.
   Future<T> _private<T>(Future<T> Function() call) async {
     syncSession();
     final version = sessionVersion;
@@ -123,6 +125,7 @@ class ComparisonController extends ChangeNotifier {
     }
   }
 
+  /// Reuses the last preview when removing a product leaves just one column.
   ComparisonResult get remainingProduct {
     final table = _lastPreview;
     final id = _selected.firstOrNull?.id;

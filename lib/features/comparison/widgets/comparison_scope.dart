@@ -46,6 +46,7 @@ class _SessionScopeState extends State<_SessionScope> {
           : null;
     },
   );
+  // The scope that creates the store also owns its session monitor and HTTP client.
   Timer? monitor;
   @override
   void initState() {

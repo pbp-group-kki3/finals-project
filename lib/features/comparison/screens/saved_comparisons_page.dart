@@ -13,6 +13,7 @@ import 'comparison_page.dart';
 
 enum SavedViewState { ready, loading, error }
 
+/// Lists the member’s saved lineups. Tapping a row reopens it by its saved record ID.
 class SavedComparisonsPage extends StatelessWidget {
   const SavedComparisonsPage({
     super.key,

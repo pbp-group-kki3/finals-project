@@ -20,6 +20,7 @@ class DiscoveryComparisonProduct extends ComparisonProduct {
         image: source.imageUrl.isEmpty ? null : NetworkImage(source.imageUrl),
       );
 
+  /// The original Discovery product supplies details such as quantity and favorite status.
   final Product source;
 
   /// Products without an identity cannot safely participate in selection.

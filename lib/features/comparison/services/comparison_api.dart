@@ -16,6 +16,7 @@ class ComparisonFailure implements Exception {
   String toString() => message;
 }
 
+/// Product previews use ordered barcodes. Saved comparisons use an owner-scoped record ID.
 abstract interface class ComparisonRepository {
   Future<ComparisonResult> preview(List<String> ids);
   Future<List<SavedComparison>> list();
@@ -25,6 +26,7 @@ abstract interface class ComparisonRepository {
   Future<void> delete(int id);
 }
 
+/// Calls Django’s comparison endpoints using the same session as the rest of the app.
 class ComparisonApi implements ComparisonRepository {
   ComparisonApi(
     this.session, {

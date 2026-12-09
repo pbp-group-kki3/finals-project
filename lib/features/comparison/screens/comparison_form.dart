@@ -5,6 +5,7 @@ import '../../../core/theme/mobile_tokens.dart';
 import '../services/comparison_models.dart';
 import '../services/comparison_api.dart';
 
+/// Edits the name and notes for a new or saved lineup. A failed save keeps the draft open.
 class ComparisonForm extends StatefulWidget {
   const ComparisonForm({super.key, this.record, required this.submit});
   final Future<void> Function(String, String) submit;

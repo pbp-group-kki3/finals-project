@@ -19,6 +19,7 @@ class ComparisonLoad<T> extends StatefulWidget {
 
 class _ComparisonLoadState<T> extends State<ComparisonLoad<T>> {
   Widget frame(Widget child) => widget.frame?.call(child) ?? child;
+  // Keep the same request across rebuilds until the user retries or the lineup key changes.
   late Future<T> result = widget.load();
   @override
   Widget build(BuildContext context) => FutureBuilder<T>(
