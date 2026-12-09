@@ -20,7 +20,7 @@ void main() {
   );
 }
 
-enum _PreviewPreset { author, reader, staff, guest, empty }
+enum _PreviewPreset { author, reader, staff, guest, empty, loading, error }
 
 class BlogPreviewShell extends StatefulWidget {
   const BlogPreviewShell({super.key});
@@ -43,6 +43,8 @@ class _BlogPreviewShellState extends State<BlogPreviewShell> {
     setState(() => _preset = preset);
     switch (preset) {
       case _PreviewPreset.author:
+        _controller.setLoading(false);
+        _controller.clearError();
         if (_controller.allArticles.isEmpty) {
           _controller.replaceArticles(BlogFixtures.initialArticles());
         }
@@ -52,6 +54,8 @@ class _BlogPreviewShellState extends State<BlogPreviewShell> {
           isStaff: false,
         );
       case _PreviewPreset.reader:
+        _controller.setLoading(false);
+        _controller.clearError();
         if (_controller.allArticles.isEmpty) {
           _controller.replaceArticles(BlogFixtures.initialArticles());
         }
@@ -61,6 +65,8 @@ class _BlogPreviewShellState extends State<BlogPreviewShell> {
           isStaff: false,
         );
       case _PreviewPreset.staff:
+        _controller.setLoading(false);
+        _controller.clearError();
         if (_controller.allArticles.isEmpty) {
           _controller.replaceArticles(BlogFixtures.initialArticles());
         }
@@ -70,15 +76,25 @@ class _BlogPreviewShellState extends State<BlogPreviewShell> {
           isStaff: true,
         );
       case _PreviewPreset.guest:
+        _controller.setLoading(false);
+        _controller.clearError();
         if (_controller.allArticles.isEmpty) {
           _controller.replaceArticles(BlogFixtures.initialArticles());
         }
         _controller.setViewerContext(isAuthenticated: false);
       case _PreviewPreset.empty:
+        _controller.setLoading(false);
+        _controller.clearError();
         _controller.replaceArticles(const []);
         _controller.setViewerContext(
           isAuthenticated: true,
           username: BlogFixtures.demoAuthorName,
+        );
+      case _PreviewPreset.loading:
+        _controller.setLoading(true);
+      case _PreviewPreset.error:
+        _controller.setError(
+          'Could not refresh local articles. Check your connection and try again.',
         );
     }
   }

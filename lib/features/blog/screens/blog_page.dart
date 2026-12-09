@@ -23,6 +23,7 @@ class BlogPage extends StatefulWidget {
     super.key,
     this.controller,
     this.onRequireAuth,
+    this.onRetry,
     this.isAuthenticated,
     this.currentUsername,
     this.isStaff,
@@ -33,6 +34,9 @@ class BlogPage extends StatefulWidget {
 
   /// Callback invoked when a guest user triggers an authenticated action.
   final VoidCallback? onRequireAuth;
+
+  /// Optional retry callback when [BlogController.errorMessage] is active.
+  final VoidCallback? onRetry;
 
   /// Optional viewer overrides when [BlogPage] manages its own controller.
   final bool? isAuthenticated;
@@ -206,7 +210,19 @@ class _BlogPageState extends State<BlogPage> {
                     onTopicSelected: _controller.selectTopic,
                   ),
                   const SizedBox(height: AppSpacing.section),
-                  if (allArticles.isEmpty)
+                  if (_controller.isLoading)
+                    const _BlogLoadingCard()
+                  else if (_controller.errorMessage != null)
+                    SpoonFeedEmptyState(
+                      icon: Icons.error_outline,
+                      heading: 'Unable to load articles',
+                      description: _controller.errorMessage!,
+                      primary: MobileAction(
+                        'Try again',
+                        widget.onRetry ?? _controller.clearError,
+                      ),
+                    )
+                  else if (allArticles.isEmpty)
                     const SpoonFeedEmptyState(
                       heading: 'No published articles yet',
                       description:
@@ -402,6 +418,41 @@ class _DefaultFeedSections extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _BlogLoadingCard extends StatelessWidget {
+  const _BlogLoadingCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: AppSpacing.margin,
+        ),
+        child: Row(
+          spacing: AppSpacing.inset,
+          children: [
+            const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: AppColors.brand,
+              ),
+            ),
+            Expanded(
+              child: Text(
+                'Loading articles...',
+                style: MobileType.body.style(AppColors.textSecondary),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

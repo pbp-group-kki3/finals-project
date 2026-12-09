@@ -29,6 +29,8 @@ class BlogController extends ChangeNotifier {
   bool _isAuthenticated;
   String? _currentUsername;
   bool _isStaff;
+  bool _isLoading = false;
+  String? _errorMessage;
   int _idSequence = 100;
 
   String get searchQuery => _searchQuery;
@@ -36,6 +38,8 @@ class BlogController extends ChangeNotifier {
   bool get isAuthenticated => _isAuthenticated;
   String? get currentUsername => _currentUsername;
   bool get isStaff => _isStaff;
+  bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
 
   /// Whether a search query or non-All topic filter is currently active.
   bool get hasActiveFilters =>
@@ -162,6 +166,30 @@ class BlogController extends ChangeNotifier {
     _savedArticleIds.removeWhere(
       (id) => !_articles.any((article) => article.id == id),
     );
+    notifyListeners();
+  }
+
+  /// Sets loading presentation state for frontend states and future async APIs.
+  void setLoading(bool loading) {
+    if (_isLoading == loading && (!loading || _errorMessage == null)) return;
+    _isLoading = loading;
+    if (loading) _errorMessage = null;
+    notifyListeners();
+  }
+
+  /// Sets or clears an error presentation message.
+  void setError(String? message) {
+    final normalized = message?.trim().isEmpty == true ? null : message?.trim();
+    if (_errorMessage == normalized && !_isLoading) return;
+    _isLoading = false;
+    _errorMessage = normalized;
+    notifyListeners();
+  }
+
+  /// Clears any active error state (used by local retry actions).
+  void clearError() {
+    if (_errorMessage == null) return;
+    _errorMessage = null;
     notifyListeners();
   }
 
