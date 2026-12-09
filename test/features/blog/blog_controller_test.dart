@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:spoonfed_mobile/features/blog/controllers/blog_controller.dart';
-import 'package:spoonfed_mobile/features/blog/data/blog_fixtures.dart';
+import 'blog_fixtures.dart';
 import 'package:spoonfed_mobile/features/blog/models/blog_article.dart';
 
 void main() {

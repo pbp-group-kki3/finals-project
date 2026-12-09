@@ -166,7 +166,7 @@ class _ArticleFormPageState extends State<ArticleFormPage> {
                             textInputAction: TextInputAction.next,
                             style: MobileType.body.style(),
                             decoration: const InputDecoration(
-                              hintText: 'Make the most of cauliflower',
+                              hintText: 'Enter an article title',
                             ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
@@ -246,8 +246,7 @@ class _ArticleFormPageState extends State<ArticleFormPage> {
                             textInputAction: TextInputAction.next,
                             style: MobileType.body.style(),
                             decoration: const InputDecoration(
-                              hintText:
-                                  'Use the florets, stems and leaves in everyday meals.',
+                              hintText: 'Summarize your article',
                             ),
                           ),
                           const SizedBox(height: AppSpacing.section),
@@ -259,8 +258,7 @@ class _ArticleFormPageState extends State<ArticleFormPage> {
                             maxLines: 10,
                             style: MobileType.reading.style(),
                             decoration: const InputDecoration(
-                              hintText:
-                                  'A whole cauliflower can go further than one meal...',
+                              hintText: 'Write your article',
                               alignLabelWithHint: true,
                             ),
                             validator: (value) {

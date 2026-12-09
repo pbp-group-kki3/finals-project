@@ -122,6 +122,7 @@ class BlogApi {
   Future<Json> viewer() async {
     // CookieRequest retains the CSRF cookie returned on native platforms.
     if (!kIsWeb) {
+      await session.init();
       final r = await session
           .get('${ApiConfig.baseUrl}/api/blog/session/')
           .timeout(const Duration(seconds: 30));
