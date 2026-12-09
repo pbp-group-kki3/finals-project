@@ -186,7 +186,7 @@ class _RecipesViewState extends State<RecipesView> {
   void _watchSession() {
     _sessionWatch?.cancel();
     _sessionWatch = null;
-    if (!_signedOut) {
+    if (widget.filtered) {
       return;
     }
     final loggedIn = _request.loggedIn;
