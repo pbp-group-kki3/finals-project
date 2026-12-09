@@ -10,8 +10,8 @@ import '../../main/providers/discover_provider.dart';
 import '../../main/widgets/login_prompt.dart';
 import '../../main/widgets/product_actions.dart';
 import 'package:provider/provider.dart';
-import '../data/discovery_comparison_product.dart';
-import '../data/comparison_models.dart';
+import '../services/discovery_comparison_product.dart';
+import '../services/comparison_models.dart';
 
 Future<void> showComparisonProductDetails(
   BuildContext context,

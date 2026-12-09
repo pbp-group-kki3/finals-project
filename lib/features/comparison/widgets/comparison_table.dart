@@ -6,7 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
 import '../../../core/widgets/mobile_controls.dart';
-import '../data/comparison_models.dart';
+import '../services/comparison_models.dart';
 
 class ComparisonTable extends StatefulWidget {
   const ComparisonTable({

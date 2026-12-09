@@ -11,7 +11,7 @@ import '../../../core/widgets/mobile_chips.dart';
 import '../../../core/widgets/mobile_search.dart';
 import '../../../core/widgets/mobile_navigation.dart';
 import '../../comparison/controllers/comparison_controller.dart';
-import '../../comparison/data/discovery_comparison_product.dart';
+import '../../comparison/services/discovery_comparison_product.dart';
 import '../../comparison/screens/comparison_page.dart';
 import '../../comparison/widgets/comparison_scope.dart';
 import '../../comparison/widgets/comparison_tray.dart';

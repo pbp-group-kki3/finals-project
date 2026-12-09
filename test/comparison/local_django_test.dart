@@ -12,7 +12,7 @@ import 'package:spoonfed_mobile/features/comparison/screens/saved_comparisons_pa
 import 'package:spoonfed_mobile/features/main/screens/discover_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
-import 'package:spoonfed_mobile/features/comparison/data/comparison_api.dart';
+import 'package:spoonfed_mobile/features/comparison/services/comparison_api.dart';
 
 // The production login and cookie handling run normally. Only device storage
 // is replaced for the short-lived test process.

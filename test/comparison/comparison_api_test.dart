@@ -5,9 +5,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:spoonfed_mobile/features/comparison/controllers/comparison_controller.dart';
-import 'package:spoonfed_mobile/features/comparison/data/comparison_api.dart';
-import 'package:spoonfed_mobile/features/comparison/data/comparison_fixtures.dart';
-import 'package:spoonfed_mobile/features/comparison/data/comparison_models.dart';
+import 'package:spoonfed_mobile/features/comparison/services/comparison_api.dart';
+import 'package:spoonfed_mobile/features/comparison/services/comparison_fixtures.dart';
+import 'package:spoonfed_mobile/features/comparison/services/comparison_models.dart';
 import 'fixture_repository.dart';
 
 class _SlowRepository extends FixtureRepository {
