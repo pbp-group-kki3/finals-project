@@ -60,7 +60,6 @@ class _ComparisonTableState extends State<ComparisonTable> {
           minColumn * count + AppSpacing.gap * (count - 1),
         );
         final overflows = width > box.maxWidth;
-        final alignment = overflows ? TextAlign.center : TextAlign.start;
         final ids = widget.products.map((p) => p.id);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -87,128 +86,107 @@ class _ComparisonTableState extends State<ComparisonTable> {
                     controller: _horizontal,
                     child: SizedBox(
                       width: width,
-                      child: Column(
+                      child: ListView(
+                        key: const ValueKey('comparison-vertical'),
+                        controller: _vertical,
+                        padding: const EdgeInsets.only(bottom: 16),
                         children: [
                           _columns(
-                            (i, p) => Padding(
-                              padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+                            (i, p) => _ProductCard(
+                              product: p,
+                              onDetails: widget.onDetails,
+                              onRemove: widget.onRemove,
+                            ),
+                          ),
+                          if (widget.notes.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
                               child: Text(
-                                p.columnLabel,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: MobileType.metadataStrong.style(
-                                  AppColors.brand,
+                                widget.notes,
+                                textAlign: TextAlign.start,
+                                style: MobileType.body.style(),
+                              ),
+                            ),
+                          if (count >= 2)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                '“Better” highlights the best available values.',
+                                textAlign: TextAlign.start,
+                                style: MobileType.body.style(
+                                  AppColors.textSecondary,
                                 ),
                               ),
                             ),
-                          ),
-                          Expanded(
-                            child: ListView(
-                              key: const ValueKey('comparison-vertical'),
-                              controller: _vertical,
-                              padding: const EdgeInsets.only(bottom: 16),
-                              children: [
-                                _columns(
-                                  (i, p) => _ProductCard(
-                                    product: p,
-                                    number: i + 1,
-                                    onDetails: widget.onDetails,
-                                    onRemove: widget.onRemove,
+                          for (final section in widget.sections) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                section.title,
+                                textAlign: TextAlign.start,
+                                style: MobileType.section.style(),
+                              ),
+                            ),
+                            for (final metric in section.metrics) ...[
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: 8,
+                                  bottom: 4,
+                                ),
+                                child: Text(
+                                  metric.label,
+                                  textAlign: TextAlign.start,
+                                  style: MobileType.control.style(
+                                    AppColors.textSecondary,
                                   ),
                                 ),
-                                if (widget.notes.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 8),
-                                    child: Text(
-                                      widget.notes,
-                                      textAlign: alignment,
-                                      style: MobileType.body.style(),
+                              ),
+                              _columns((i, p) {
+                                final better = metric.isBetter(p.id, ids);
+                                return Container(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 44,
+                                  ),
+                                  alignment: AlignmentDirectional.centerStart,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: better
+                                        ? AppColors.successSubtle
+                                        : AppColors.bgSurface,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.cell,
                                     ),
                                   ),
-                                if (count >= 2)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 8),
-                                    child: Text(
-                                      '“Better” highlights the best available values.',
-                                      textAlign: alignment,
-                                      style: MobileType.body.style(
-                                        AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                for (final section in widget.sections) ...[
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 8),
-                                    child: Text(
-                                      section.title,
-                                      textAlign: alignment,
-                                      style: MobileType.section.style(),
-                                    ),
-                                  ),
-                                  for (final metric in section.metrics) ...[
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: 8,
-                                        bottom: 4,
-                                      ),
-                                      child: Text(
-                                        metric.label,
-                                        textAlign: alignment,
-                                        style: MobileType.control.style(
-                                          AppColors.textSecondary,
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          metric.values[p.id] ??
+                                              'Not available',
+                                          style: MobileType.control.style(),
                                         ),
                                       ),
-                                    ),
-                                    _columns((i, p) {
-                                      final better = metric.isBetter(p.id, ids);
-                                      return Container(
-                                        constraints: const BoxConstraints(
-                                          minHeight: 44,
-                                        ),
-                                        alignment:
-                                            AlignmentDirectional.centerStart,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: better
-                                              ? AppColors.successSubtle
-                                              : AppColors.bgSurface,
-                                          borderRadius: BorderRadius.circular(
-                                            AppRadius.cell,
+                                      if (better)
+                                        Flexible(
+                                          child: Text(
+                                            '✓ Better',
+                                            textAlign: TextAlign.end,
+                                            style: MobileType.metadata.style(
+                                              AppColors.brand,
+                                            ),
                                           ),
                                         ),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                metric.values[p.id] ??
-                                                    'Not available',
-                                                style: MobileType.control
-                                                    .style(),
-                                              ),
-                                            ),
-                                            if (better)
-                                              Flexible(
-                                                child: Text(
-                                                  '✓ Better',
-                                                  textAlign: TextAlign.end,
-                                                  style: MobileType.metadata
-                                                      .style(AppColors.brand),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                ],
-                              ],
-                            ),
-                          ),
+                                    ],
+                                  ),
+                                );
+                              }),
+                            ],
+                          ],
                         ],
                       ),
                     ),
@@ -224,14 +202,8 @@ class _ComparisonTableState extends State<ComparisonTable> {
 }
 
 class _ProductCard extends StatelessWidget {
-  const _ProductCard({
-    required this.product,
-    required this.number,
-    this.onDetails,
-    this.onRemove,
-  });
+  const _ProductCard({required this.product, this.onDetails, this.onRemove});
   final ComparisonProduct product;
-  final int number;
   final ValueChanged<ComparisonProduct>? onDetails, onRemove;
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -246,13 +218,9 @@ class _ProductCard extends StatelessWidget {
         children: [
           SizedBox(
             height: 106,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (product.image == null)
-                  const SpoonFeedImage(label: 'No image available')
-                else
-                  ClipRRect(
+            child: product.image == null
+                ? const SpoonFeedImage(label: 'No image available')
+                : ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadius.cell),
                     child: Image(
                       image: product.image!,
@@ -262,21 +230,29 @@ class _ProductCard extends StatelessWidget {
                           const SpoonFeedImagePlaceholder(),
                     ),
                   ),
-                PositionedDirectional(
-                  start: 8,
-                  top: 6,
-                  child: Text(
-                    'PRODUCT $number',
-                    style: MobileType.eyebrow.style(AppColors.brand),
-                  ),
-                ),
-              ],
-            ),
           ),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(product.name, style: MobileType.title.style()),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    product.name,
+                    textAlign: TextAlign.start,
+                    style: MobileType.title.style(),
+                  ),
+                  if (product.columnLabel.isNotEmpty &&
+                      product.columnLabel != product.name) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      product.columnLabel,
+                      textAlign: TextAlign.start,
+                      style: MobileType.metadataStrong.style(AppColors.brand),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
           Row(
