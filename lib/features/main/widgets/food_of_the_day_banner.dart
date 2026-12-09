@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
@@ -54,112 +53,93 @@ class FoodOfTheDayBanner extends StatelessWidget {
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: AppColors.bgFeature,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: Stack(
-            clipBehavior: Clip.none,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    child: SizedBox(
-                      height: 207,
-                      width: double.infinity,
-                      child: image == null || image.isEmpty
-                          ? const ColoredBox(color: AppColors.bgFeature)
-                          : Image.network(
-                              image,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stack) =>
-                                  const ColoredBox(color: AppColors.bgFeature),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'MEAL OF THE DAY',
-                    style: MobileType.eyebrow
-                        .style(AppColors.textFeatureAccent)
-                        .copyWith(height: 16 / 10, letterSpacing: 0.6),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    _date(meal.date),
-                    style: MobileType.eyebrow
-                        .style(muted)
-                        .copyWith(
-                          height: 16 / 10,
-                          fontWeight: FontWeight.w500,
-                          fontVariations: const [FontVariation('wght', 500)],
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                child: SizedBox(
+                  height: 207,
+                  width: double.infinity,
+                  child: image == null || image.isEmpty
+                      ? const ColoredBox(color: AppColors.bgFeature)
+                      : Image.network(
+                          image,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stack) =>
+                              const ColoredBox(color: AppColors.bgFeature),
                         ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    recipe.title,
-                    style: MobileType.editorialHeading
-                        .style(AppColors.textOnFeature)
-                        .copyWith(height: 24 / 20),
-                  ),
-                  if (meta.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    _Meta(parts: meta),
-                  ],
-                  const SizedBox(height: 12),
-                  if (recipe.dishTypes.isNotEmpty) ...[
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final type in recipe.dishTypes.take(2))
-                          _DishTag(label: _capitalize(type)),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Semantics(
-                      button: true,
-                      label: 'See recipe',
-                      excludeSemantics: true,
-                      child: GestureDetector(
-                        onTap: onOpen,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.textOnFeature,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                          child: Text(
-                            'See recipe',
-                            style: MobileType.metadataStrong
-                                .style(AppColors.bgFeature)
-                                .copyWith(height: 20 / 11),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-              Positioned(
-                bottom: -23,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: ExcludeSemantics(
-                    child: SvgPicture.asset(
-                      'assets/icons/discover/dots.svg',
-                      width: 26,
-                      height: 9,
+              const SizedBox(height: 16),
+              Text(
+                'MEAL OF THE DAY',
+                style: MobileType.eyebrow
+                    .style(AppColors.textFeatureAccent)
+                    .copyWith(height: 16 / 10, letterSpacing: 0.6),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                _date(meal.date),
+                style: MobileType.eyebrow
+                    .style(muted)
+                    .copyWith(
+                      height: 16 / 10,
+                      fontWeight: FontWeight.w500,
+                      fontVariations: const [FontVariation('wght', 500)],
+                    ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                recipe.title,
+                style: MobileType.editorialHeading
+                    .style(AppColors.textOnFeature)
+                    .copyWith(height: 24 / 20),
+              ),
+              if (meta.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _Meta(parts: meta),
+              ],
+              const SizedBox(height: 12),
+              if (recipe.dishTypes.isNotEmpty) ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final type in recipe.dishTypes.take(2))
+                      _DishTag(label: _capitalize(type)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+              ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Semantics(
+                  button: true,
+                  label: 'See recipe',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    onTap: onOpen,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.textOnFeature,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Text(
+                        'See recipe',
+                        style: MobileType.metadataStrong
+                            .style(AppColors.bgFeature)
+                            .copyWith(height: 20 / 11),
+                      ),
                     ),
                   ),
                 ),
