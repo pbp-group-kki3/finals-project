@@ -15,7 +15,10 @@ import '../widgets/delete_article_dialog.dart';
 import '../widgets/featured_article_card.dart';
 import 'article_detail_page.dart';
 import 'article_form_page.dart';
-import 'create_article_page.dart';
+import 'package:provider/provider.dart';
+import 'package:pbp_django_auth/pbp_django_auth.dart';
+import '../data/blog_api.dart';
+import '../widgets/blog_feedback.dart';
 
 /// Primary Blog landing screen mounted inside [AppShell].
 class BlogPage extends StatefulWidget {
@@ -55,42 +58,23 @@ class _BlogPageState extends State<BlogPage> {
   @override
   void initState() {
     super.initState();
+    _attach();
+  }
+
+  void _attach() {
     _ownsController = widget.controller == null;
     _controller =
         widget.controller ??
-        BlogController(
-          isAuthenticated: widget.isAuthenticated ?? true,
-          currentUsername: widget.currentUsername ?? 'Sasa',
-          isStaff: widget.isStaff ?? false,
-        );
+        BlogController.online(BlogApi(context.read<CookieRequest>()));
     _searchController.text = _controller.searchQuery;
   }
 
   @override
   void didUpdateWidget(covariant BlogPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.controller != oldWidget.controller) {
-      if (_ownsController) {
-        _controller.dispose();
-      }
-      _ownsController = widget.controller == null;
-      _controller =
-          widget.controller ??
-          BlogController(
-            isAuthenticated: widget.isAuthenticated ?? true,
-            currentUsername: widget.currentUsername ?? 'Sasa',
-            isStaff: widget.isStaff ?? false,
-          );
-      _searchController.text = _controller.searchQuery;
-    } else if (_ownsController &&
-        (widget.isAuthenticated != oldWidget.isAuthenticated ||
-            widget.currentUsername != oldWidget.currentUsername ||
-            widget.isStaff != oldWidget.isStaff)) {
-      _controller.setViewerContext(
-        isAuthenticated: widget.isAuthenticated ?? true,
-        username: widget.currentUsername ?? 'Sasa',
-        isStaff: widget.isStaff ?? false,
-      );
+    if (oldWidget.controller != widget.controller) {
+      if (_ownsController) _controller.dispose();
+      _attach();
     }
   }
 
@@ -117,22 +101,37 @@ class _BlogPageState extends State<BlogPage> {
 
   Future<void> _handleWriteArticle() async {
     _requireAuthOrRun('Sign in to write and publish a new article.', () async {
-      final draft = await Navigator.of(context).push<BlogArticleDraft>(
-        MaterialPageRoute(builder: (_) => const CreateArticlePage()),
+      final version = _controller.sessionVersion;
+      final created = await Navigator.of(context).push<BlogArticle>(
+        MaterialPageRoute(
+          builder: (_) => ArticleFormPage(
+            pageTitle: 'Write an article',
+            submitLabel: 'Publish article',
+            persist: (d) {
+              _controller.requireVersion(version);
+              return _controller.publish(
+                null,
+                d.title,
+                d.topic,
+                d.summary,
+                d.body,
+                d.cover,
+                d.coverImageLabel,
+              );
+            },
+          ),
+        ),
       );
-      if (draft == null || !mounted) return;
-      final created = _controller.createArticle(
-        title: draft.title,
-        topic: draft.topic,
-        summary: draft.summary,
-        body: draft.body,
-        coverImageLabel: draft.coverImageLabel,
-      );
+      if (created == null || !mounted) return;
       await _openArticle(created);
     });
   }
 
   Future<void> _openArticle(BlogArticle article) async {
+    if (!await blogAction(context, () => _controller.open(article.id)) ||
+        !mounted) {
+      return;
+    }
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => ArticleDetailPage(
@@ -147,7 +146,7 @@ class _BlogPageState extends State<BlogPage> {
   void _handleToggleSave(BlogArticle article) {
     _requireAuthOrRun(
       'Sign in to save articles to your favorites.',
-      () => _controller.toggleSaved(article.id),
+      () => blogAction(context, () => _controller.saveHeart(article.id)),
     );
   }
 
@@ -219,7 +218,7 @@ class _BlogPageState extends State<BlogPage> {
                       description: _controller.errorMessage!,
                       primary: MobileAction(
                         'Try again',
-                        widget.onRetry ?? _controller.clearError,
+                        widget.onRetry ?? _controller.reload,
                       ),
                     )
                   else if (allArticles.isEmpty)
