@@ -101,7 +101,6 @@ class SpoonFeedListItem extends StatelessWidget {
   }
 }
 
-/// Specification for a row inside [SpoonFeedGroupedMenuCard].
 class SpoonFeedMenuEntry {
   final IconData icon;
   final String label;

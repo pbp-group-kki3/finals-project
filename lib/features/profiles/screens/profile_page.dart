@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
 import '../../../core/widgets/mobile_feedback.dart';
+import '../../../core/widgets/mobile_navigation.dart';
 import '../models/user_profile.dart';
 import '../services/profile_service.dart';
 import '../widgets/spoonfed_widgets.dart';
@@ -127,6 +128,41 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  void _goToDiscover() {
+    if (widget.onNavigateToDiscover != null) {
+      widget.onNavigateToDiscover!();
+      return;
+    }
+
+    SpoonFeedFloatingNavBar? navBar = context
+        .findAncestorWidgetOfExactType<SpoonFeedFloatingNavBar>();
+
+    if (navBar == null) {
+      Element? shellElement;
+      context.visitAncestorElements((ancestor) {
+        if (ancestor.widget is Scaffold ||
+            ancestor.widget.runtimeType.toString() == 'AppShell') {
+          shellElement = ancestor;
+          return false;
+        }
+        return true;
+      });
+
+      void findNavBar(Element element) {
+        if (navBar != null) return;
+        if (element.widget is SpoonFeedFloatingNavBar) {
+          navBar = element.widget as SpoonFeedFloatingNavBar;
+          return;
+        }
+        element.visitChildren(findNavBar);
+      }
+
+      shellElement?.visitChildren(findNavBar);
+    }
+
+    navBar?.onSelected(PrimaryDestination.discovery);
+  }
+
   Future<void> _openLogin() async {
     final loggedIn = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -203,7 +239,7 @@ class _ProfilePageState extends State<ProfilePage> {
       MaterialPageRoute(
         builder: (_) => SavedCollectionPage(
           initialCategory: initialCategory,
-          onDiscoverProducts: widget.onNavigateToDiscover,
+          onDiscoverProducts: _goToDiscover,
         ),
       ),
     );
@@ -212,8 +248,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _openViewingHistory() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) =>
-            ViewingHistoryPage(onDiscoverProducts: widget.onNavigateToDiscover),
+        builder: (_) => ViewingHistoryPage(onDiscoverProducts: _goToDiscover),
       ),
     );
   }
