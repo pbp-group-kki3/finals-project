@@ -275,6 +275,20 @@ void main() {
       expect(fallbackProfile.dietSummary, 'None selected');
     });
 
+    test('Older profile responses preselect normalized diet and allergies', () {
+      final profile = UserProfile.fromJson({
+        ..._sampleProfileJson(),
+        'diet': 'halal',
+        'allergies': 'Milk, Peanuts',
+        'computed_preferences': {
+          'diet': ['halal'],
+          'allergies': ['Milk', 'Peanuts'],
+        },
+      });
+      expect(profile.diet, ['halal']);
+      expect(profile.allergies, ['Milk', 'Peanuts']);
+    });
+
     test('SavedItem parses JSON and formats subtitle & categories', () {
       final item = SavedItem.fromJson({
         'id': 4,
@@ -1115,9 +1129,30 @@ void main() {
         await _pumpPushedPage(
           tester,
           fake,
-          PreferencesViewPage(initialProfile: profile),
+          PreferencesPage(initialProfile: profile, readOnly: true),
         );
 
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).readOnly,
+          isTrue,
+        );
+        expect(
+          tester
+              .widget<SpoonFeedChip>(
+                find.widgetWithText(SpoonFeedChip, 'Vegan'),
+              )
+              .onPressed,
+          isNull,
+        );
+        await tester.tap(find.text('Edit preferences'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), '999');
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          profile.calorieTarget?.toString() ?? '',
+        );
         await tester.tap(find.text('Edit preferences'));
         await tester.pumpAndSettle();
 
@@ -1139,7 +1174,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Preferences updated successfully.'), findsOneWidget);
-        expect(find.text('2,100 kcal'), findsOneWidget);
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          '2100',
+        );
       },
     );
   });

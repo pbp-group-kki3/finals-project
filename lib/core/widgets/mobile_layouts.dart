@@ -65,8 +65,10 @@ class SpoonFeedSecondaryLayout extends StatelessWidget {
     this.titleAction,
     this.metadata,
     this.onBack,
+    this.compact = false,
   });
   final String title;
+  final bool compact;
 
   /// Supply a scrollable body for content longer than the viewport.
   final Widget child;
@@ -89,7 +91,7 @@ class SpoonFeedSecondaryLayout extends StatelessWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: SpoonFeedBack(onPressed: onBack),
                 ),
-                const SizedBox(height: AppSpacing.inset),
+                SizedBox(height: compact ? AppSpacing.gap : AppSpacing.inset),
                 Row(
                   spacing: AppSpacing.gap,
                   children: [
@@ -106,12 +108,12 @@ class SpoonFeedSecondaryLayout extends StatelessWidget {
                     style: MobileType.metadata.style(AppColors.textSecondary),
                   ),
                 ],
-                const SizedBox(height: AppSpacing.section),
+                SizedBox(height: compact ? AppSpacing.gap : AppSpacing.section),
                 Expanded(child: child),
                 if (action != null)
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.margin,
+                    padding: EdgeInsets.symmetric(
+                      vertical: compact ? AppSpacing.section : AppSpacing.margin,
                     ),
                     child: Align(
                       child: ConstrainedBox(

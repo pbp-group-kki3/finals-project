@@ -12,18 +12,20 @@ class SpoonFeedChip extends StatelessWidget {
     this.selected = false,
     this.removable = false,
     this.dense = false,
+    this.readOnly = false,
   });
   final String label;
   final VoidCallback? onPressed;
-  final bool selected, removable, dense;
+  final bool selected, removable, dense, readOnly;
   @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-    final color = enabled
+    final enabled = !readOnly && onPressed != null;
+    final styled = enabled || readOnly;
+    final color = styled
         ? (selected ? AppColors.brand : AppColors.textPrimary)
         : AppColors.textMuted;
     return Semantics(
-      button: true,
+      button: !readOnly,
       enabled: enabled,
       selected: selected,
       label: removable ? 'Remove $label' : label,
@@ -31,7 +33,7 @@ class SpoonFeedChip extends StatelessWidget {
         type: MaterialType.transparency,
         child: InkWell(
           customBorder: const StadiumBorder(),
-          onTap: onPressed,
+          onTap: enabled ? onPressed : null,
           child: ExcludeSemantics(
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: dense ? 34 : 44),
@@ -42,14 +44,14 @@ class SpoonFeedChip extends StatelessWidget {
                   constraints: const BoxConstraints(minHeight: 27),
                   padding: const EdgeInsets.symmetric(horizontal: 9),
                   decoration: ShapeDecoration(
-                    color: enabled
+                    color: styled
                         ? (selected
                               ? AppColors.brandSubtle
                               : AppColors.bgSurface)
                         : AppColors.bgSubtle,
                     shape: StadiumBorder(
                       side: BorderSide(
-                        color: selected && enabled
+                        color: selected && styled
                             ? AppColors.borderBrand
                             : AppColors.borderDefault,
                       ),
@@ -87,9 +89,11 @@ class SpoonFeedChipGroup extends StatelessWidget {
     super.key,
     required this.children,
     this.scrollable = false,
+    this.runSpacing = AppSpacing.iconGap,
   });
   final List<SpoonFeedChip> children;
   final bool scrollable;
+  final double runSpacing;
   @override
   Widget build(BuildContext context) => scrollable
       ? SingleChildScrollView(
@@ -98,7 +102,7 @@ class SpoonFeedChipGroup extends StatelessWidget {
         )
       : Wrap(
           spacing: AppSpacing.iconGap,
-          runSpacing: AppSpacing.iconGap,
+          runSpacing: runSpacing,
           children: children,
         );
 }

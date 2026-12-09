@@ -209,7 +209,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _openPreferences(UserProfile profile) async {
     final updated = await Navigator.of(context).push<UserProfile>(
       MaterialPageRoute(
-        builder: (_) => PreferencesViewPage(initialProfile: profile),
+        builder: (_) => PreferencesPage(initialProfile: profile, readOnly: true),
       ),
     );
     if (updated != null && mounted) {
