@@ -1,4 +1,4 @@
-<img src="assets/images/logo.svg" alt="SpoonFeed logo" width="160">
+<img src="docs/readme/header.svg" alt="SpoonFeed logo" width="128">
 
 # SpoonFeed Mobile
 
@@ -363,19 +363,39 @@ flutter test
 
 **Module:** [Product Discovery](#product-discovery) &nbsp;|&nbsp; **NPM:** 2506637110
 
-![Product Discovery](docs/readme/product-discovery.gif)
+<img src="docs/readme/product-discovery.gif" alt="Product Discovery in Chrome" width="640">
 
-<!-- TODO (Rebecca): short caption for the GIF -->
+*Discover: search Indonesian food products or browse popular ones, narrow them with the quick chips (Halal, Grade A–B, Not ultra-processed) or the Filters & sort dialog, and see each product's SpoonFeed grade next to its Nutri-Score, Green-Score and NOVA group. Every card has a heart to save the product, "+ Compare" to add it to a comparison, and Details to open the full product page.*
+
+### ✨ Highlights
+
+- **Discover tab.** Search and browse share one screen, with a loading skeleton, a "No products found" state, and a "Products unavailable" state with a Try again button when Open Food Facts can't be reached.
+- **Filters.** Quick chips toggle one filter each. The Filters & sort dialog covers grade, labels, processing level, ingredients and allergens to avoid, and sorting by best grade. Signed-in members also see which products fit their saved preferences.
+- **Product detail.** The full page shows the grade breakdown, nutrition, ingredients, environment data and up to three better alternatives, with the heart and "+ Compare" also available there.
+- **Favorites.** The heart flips right away and is undone if the server refuses. A heart changed on the detail page also updates the list. Guests get a login prompt instead.
+- **Compare.** Two or three products can be picked and sent to [Product Comparison](#product-comparison).
+- **Reliability.** Only the newest request may update the screen, so a slow older search can't overwrite a newer one. If a request fails, the last results already loaded stay on screen.
+- **Structure.** Code is split into models, a service for the Django API, a `DiscoverProvider` for state, and widgets built on the shared core components in `lib/core/`.
 
 ### 🤖 AI Disclosure
 
-<!-- TODO (Rebecca): tool used, what it was asked to do, and what was corrected or verified -->
-Coming soon.
+| Model | Used for |
+|---|---|
+| Claude Opus 5.5 | The Django REST Framework endpoints for Product Discovery (`main/serializers.py`, `main/api_views.py`, `main/api_urls.py`), checking them in a separate test copy of the Django project, and helping build the Flutter Discover module (models, API service, provider, screens and widgets) and its tests |
+
+**What was corrected or verified by hand**
+
+- The endpoints reuse the website's existing search, grading and filter code, so the app and the website show the same products and grades. Their responses (`200`, `201`, `403`, `404`, `429`, `503`) were checked before anything was committed.
+- The screens were compared with the team's Figma frames and the shared design system, and the module was run and checked in Chrome against the local Django backend.
+- Claude never had write access to the repository and never committed, pushed or merged anything. Every commit and PR was made by Rebecca.
 
 ### 🧪 Testing
 
-<!-- TODO (Rebecca): what was tested on Chrome or Android, results, and anything pending -->
-Coming soon.
+| Check | Result |
+|---|---|
+| `test/discover_test.dart` | 26 tests covering the product models, the API service, `DiscoverProvider`, and the Discover and product detail screens |
+| Live in Chrome against the local Django backend | Works: searching and browsing, quick chips and the Filters & sort dialog, product detail, saving and unsaving products, the login prompt for guests, and picking products to compare |
+| Pending | Not yet tested on the deployed PWS server or on Android |
 
 [Back to team](#team)
 
