@@ -145,5 +145,20 @@ void main() {
       expect(liked.comments.first.likeCount, 1);
       expect(controller.isSaved('mock-cauliflower'), isFalse);
     });
+
+    test('manages loading and error states distinctly from empty states', () {
+      final controller = BlogController();
+
+      controller.setLoading(true);
+      expect(controller.isLoading, isTrue);
+      expect(controller.errorMessage, isNull);
+
+      controller.setError('Failed to load articles.');
+      expect(controller.isLoading, isFalse);
+      expect(controller.errorMessage, 'Failed to load articles.');
+
+      controller.clearError();
+      expect(controller.errorMessage, isNull);
+    });
   });
 }

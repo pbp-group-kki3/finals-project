@@ -11,6 +11,7 @@ import 'package:spoonfed_mobile/features/blog/screens/article_detail_page.dart';
 import 'package:spoonfed_mobile/features/blog/screens/blog_page.dart';
 import 'package:spoonfed_mobile/features/blog/screens/create_article_page.dart';
 import 'package:spoonfed_mobile/features/blog/screens/edit_article_page.dart';
+import 'package:spoonfed_mobile/features/blog/widgets/saved_articles_list.dart';
 
 Widget _wrapWithShell(Widget child) {
   return MaterialApp(
@@ -382,5 +383,103 @@ void main() {
       await t.pumpAndSettle();
       expect(t.takeException(), isNull, reason: 'Detail overflow at $width');
     }
+  });
+
+  testWidgets('Loading and error states render distinctly from empty state', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.reset);
+
+    var retried = 0;
+    final controller = BlogController();
+    addTearDown(controller.dispose);
+
+    controller.setLoading(true);
+    await t.pumpWidget(
+      _wrapWithShell(
+        BlogPage(controller: controller, onRetry: () => retried++),
+      ),
+    );
+    await t.pump();
+    expect(find.text('Loading articles...'), findsOneWidget);
+    expect(find.text('No published articles yet'), findsNothing);
+
+    controller.setError('Network error while refreshing.');
+    await t.pumpAndSettle();
+    expect(find.text('Unable to load articles'), findsOneWidget);
+    expect(find.text('Network error while refreshing.'), findsOneWidget);
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(retried, 1);
+  });
+
+  testWidgets('SavedArticlesList handles empty, populated, and guest states', (
+    t,
+  ) async {
+    final controller = BlogController(
+      isAuthenticated: true,
+      currentUsername: 'Sasa',
+    );
+    addTearDown(controller.dispose);
+
+    await t.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.mobile,
+        home: Scaffold(
+          body: SavedArticlesList(
+            controller: controller,
+            onReadArticle: (_) {},
+            onExploreBlog: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('No saved articles yet'), findsOneWidget);
+    expect(find.text('Browse articles'), findsOneWidget);
+
+    controller.toggleSaved('mock-cauliflower');
+    await t.pumpAndSettle();
+    expect(find.text('Make the most of cauliflower'), findsOneWidget);
+
+    controller.setViewerContext(isAuthenticated: false);
+    await t.pumpAndSettle();
+    expect(find.text('Sign in to view saved articles'), findsOneWidget);
+  });
+
+  testWidgets('Staff moderator sees Delete article without Edit article', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.reset);
+
+    final controller = BlogController(
+      isAuthenticated: true,
+      currentUsername: 'StaffMod',
+      isStaff: true,
+    );
+    addTearDown(controller.dispose);
+
+    await t.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.base,
+        home: ArticleDetailPage(
+          articleId: 'mock-cauliflower',
+          controller: controller,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    await t.scrollUntilVisible(
+      find.text('Delete article'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Edit article'), findsNothing);
+    expect(find.text('Delete article'), findsOneWidget);
   });
 }
