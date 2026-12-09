@@ -8,6 +8,9 @@ import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
 import '../../../core/widgets/mobile_feedback.dart';
 import '../../../core/widgets/mobile_layouts.dart';
+import '../../profiles/models/user_profile.dart';
+import '../../profiles/screens/preferences_page.dart';
+import '../../profiles/services/profile_service.dart';
 import '../models/meal_plan.dart';
 import '../models/plan_form_options.dart';
 import '../services/meal_plan_api.dart';
@@ -53,6 +56,7 @@ class _MyPlansPageState extends State<MyPlansPage> {
   List<MealPlanSummary> _plans = const [];
   PlanFormOptions? _profile;
   bool _loading = true;
+  bool _openingPreferences = false;
   ApiException? _error;
 
   @override
@@ -106,6 +110,41 @@ class _MyPlansPageState extends State<MyPlansPage> {
     }
   }
 
+  Future<void> _editPreferences() async {
+    setState(() => _openingPreferences = true);
+    final UserProfile profile;
+    try {
+      profile = await ProfileService(
+        context.read<CookieRequest>(),
+      ).fetchProfile();
+    } on Exception catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _openingPreferences = false);
+      showMealPlanMessage(
+        context,
+        error is ProfileApiException
+            ? error.message
+            : 'Unable to load your profile.',
+        error: true,
+      );
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() => _openingPreferences = false);
+    final updated = await Navigator.of(context).push<UserProfile>(
+      MaterialPageRoute(
+        builder: (_) => PreferencesPage(initialProfile: profile),
+      ),
+    );
+    if (updated != null && mounted) {
+      _load();
+    }
+  }
+
   Future<void> _open(MealPlanSummary plan) async {
     await Navigator.of(
       context,
@@ -148,7 +187,12 @@ class _MyPlansPageState extends State<MyPlansPage> {
               else if (error != null)
                 MealPlanError(error: error, onRetry: _load)
               else if (_plans.isEmpty) ...[
-                _ProfileStrip(options: _profile),
+                _ProfileStrip(
+                  options: _profile,
+                  onEditPreferences: _openingPreferences
+                      ? null
+                      : _editPreferences,
+                ),
                 const SpoonFeedEmptyState(
                   heading: 'No meal plans yet',
                   description: 'Create a plan to organize your meals.',
@@ -168,9 +212,10 @@ class _MyPlansPageState extends State<MyPlansPage> {
 }
 
 class _ProfileStrip extends StatelessWidget {
-  const _ProfileStrip({required this.options});
+  const _ProfileStrip({required this.options, this.onEditPreferences});
 
   final PlanFormOptions? options;
+  final VoidCallback? onEditPreferences;
 
   @override
   Widget build(BuildContext context) {
@@ -209,7 +254,7 @@ class _ProfileStrip extends StatelessWidget {
             ],
           ),
           const SizedBox(height: MealPlanStyle.gap),
-          const LinkText('Edit preferences →'),
+          LinkText('Edit preferences →', onTap: onEditPreferences),
         ],
       ),
     );
