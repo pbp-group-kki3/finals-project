@@ -14,7 +14,7 @@ import '../widgets/comment_composer.dart';
 import '../widgets/comment_item.dart';
 import '../widgets/delete_article_dialog.dart';
 import 'article_form_page.dart';
-import 'edit_article_page.dart';
+import '../widgets/blog_feedback.dart';
 
 /// Secondary article detail screen with save heart, management actions,
 /// and inline comments/replies.
@@ -56,27 +56,50 @@ class _ArticleDetailPageState extends State<ArticleDetailPage> {
   }
 
   Future<void> _handleEdit(BlogArticle article) async {
-    final draft = await Navigator.of(context).push<BlogArticleDraft>(
-      MaterialPageRoute(builder: (_) => EditArticlePage(article: article)),
-    );
-    if (draft == null || !mounted) return;
-    widget.controller.updateArticle(
-      articleId: article.id,
-      title: draft.title,
-      topic: draft.topic,
-      summary: draft.summary,
-      body: draft.body,
-      coverImageLabel: draft.coverImageLabel,
+    final version = widget.controller.sessionVersion;
+    await Navigator.of(context).push<BlogArticle>(
+      MaterialPageRoute(
+        builder: (_) => ArticleFormPage(
+          pageTitle: 'Edit article',
+          submitLabel: 'Save changes',
+          initialArticle: article,
+          persist: (d) {
+            widget.controller.requireVersion(version);
+            return widget.controller.publish(
+              article.id,
+              d.title,
+              d.topic,
+              d.summary,
+              d.body,
+              d.cover,
+              d.coverImageLabel,
+            );
+          },
+        ),
+      ),
     );
   }
 
   Future<void> _handleDelete(BlogArticle article) async {
+    final version = widget.controller.sessionVersion;
     final confirmed = await showDeleteArticleDialog(
       context,
       articleTitle: article.title,
     );
-    if (!confirmed || !mounted) return;
-    widget.controller.deleteArticle(article.id);
+    if (!confirmed || !mounted || version != widget.controller.sessionVersion) {
+      return;
+    }
+    if (!await blogAction(
+          context,
+          () => widget.controller.remove(article.id),
+        ) ||
+        !mounted) {
+      return;
+    }
+    if (widget.controller.online) {
+      Navigator.of(context).pop();
+      return;
+    }
     setState(() => _isDeleted = true);
   }
 
@@ -131,7 +154,10 @@ class _ArticleDetailPageState extends State<ArticleDetailPage> {
                   : 'Save to favorites',
               onPressed: () => _requireAuthOrRun(
                 'Sign in to save articles to your favorites.',
-                () => widget.controller.toggleSaved(article.id),
+                () => blogAction(
+                  context,
+                  () => widget.controller.saveHeart(article.id),
+                ),
               ),
             ),
             child: ListView(
@@ -177,7 +203,7 @@ class _ArticleDetailPageState extends State<ArticleDetailPage> {
                 ),
                 const SizedBox(height: AppSpacing.gap),
                 CommentComposer(
-                  onSubmit: (body) {
+                  onSubmit: (body) async {
                     if (!widget.controller.isAuthenticated) {
                       _requireAuthOrRun(
                         'Sign in to post comments on articles.',
@@ -185,7 +211,10 @@ class _ArticleDetailPageState extends State<ArticleDetailPage> {
                       );
                       return false;
                     }
-                    return widget.controller.addComment(article.id, body);
+                    return blogAction(
+                      context,
+                      () => widget.controller.postText(article.id, body),
+                    );
                   },
                 ),
                 const SizedBox(height: AppSpacing.section),
@@ -202,15 +231,17 @@ class _ArticleDetailPageState extends State<ArticleDetailPage> {
                     children: [
                       for (final comment in article.comments)
                         CommentItem(
+                          key: ValueKey(comment.id),
                           comment: comment,
                           onToggleLike: (commentId) => _requireAuthOrRun(
                             'Sign in to like comments.',
-                            () => widget.controller.toggleCommentLike(
-                              article.id,
-                              commentId,
+                            () => blogAction(
+                              context,
+                              () =>
+                                  widget.controller.like(article.id, commentId),
                             ),
                           ),
-                          onPostReply: (parentId, body) {
+                          onPostReply: (parentId, body) async {
                             if (!widget.controller.isAuthenticated) {
                               _requireAuthOrRun(
                                 'Sign in to reply to comments.',
@@ -218,10 +249,13 @@ class _ArticleDetailPageState extends State<ArticleDetailPage> {
                               );
                               return false;
                             }
-                            return widget.controller.addReply(
-                              article.id,
-                              parentId,
-                              body,
+                            return blogAction(
+                              context,
+                              () => widget.controller.postText(
+                                article.id,
+                                body,
+                                parentId,
+                              ),
                             );
                           },
                         ),
