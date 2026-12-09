@@ -1,0 +1,327 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/mobile_tokens.dart';
+import '../../../core/theme/mobile_type.dart';
+import '../../../core/widgets/mobile_actions.dart';
+import '../../../core/widgets/mobile_controls.dart';
+import '../../../core/widgets/mobile_feedback.dart';
+import '../../../core/widgets/mobile_layouts.dart';
+import '../controllers/blog_controller.dart';
+import '../models/blog_article.dart';
+import '../widgets/comment_composer.dart';
+import '../widgets/comment_item.dart';
+import '../widgets/delete_article_dialog.dart';
+import 'article_form_page.dart';
+import 'edit_article_page.dart';
+
+/// Secondary article detail screen with save heart, management actions,
+/// and inline comments/replies.
+class ArticleDetailPage extends StatefulWidget {
+  const ArticleDetailPage({
+    super.key,
+    required this.articleId,
+    required this.controller,
+    this.onRequireAuth,
+    this.showSavedBadgeMetadata = false,
+  });
+
+  final String articleId;
+  final BlogController controller;
+
+  /// Optional future auth hook invoked when a guest triggers a protected action.
+  final VoidCallback? onRequireAuth;
+
+  /// Optional label mode matching the Saved article Figma variant.
+  final bool showSavedBadgeMetadata;
+
+  @override
+  State<ArticleDetailPage> createState() => _ArticleDetailPageState();
+}
+
+class _ArticleDetailPageState extends State<ArticleDetailPage> {
+  bool _isDeleted = false;
+
+  void _requireAuthOrRun(String reason, VoidCallback action) {
+    if (widget.controller.isAuthenticated) {
+      action();
+      return;
+    }
+    if (widget.onRequireAuth != null) {
+      widget.onRequireAuth!();
+      return;
+    }
+    showBlogAuthRequiredDialog(context, description: reason);
+  }
+
+  Future<void> _handleEdit(BlogArticle article) async {
+    final draft = await Navigator.of(context).push<BlogArticleDraft>(
+      MaterialPageRoute(builder: (_) => EditArticlePage(article: article)),
+    );
+    if (draft == null || !mounted) return;
+    widget.controller.updateArticle(
+      articleId: article.id,
+      title: draft.title,
+      topic: draft.topic,
+      summary: draft.summary,
+      body: draft.body,
+      coverImageLabel: draft.coverImageLabel,
+    );
+  }
+
+  Future<void> _handleDelete(BlogArticle article) async {
+    final confirmed = await showDeleteArticleDialog(
+      context,
+      articleTitle: article.title,
+    );
+    if (!confirmed || !mounted) return;
+    widget.controller.deleteArticle(article.id);
+    setState(() => _isDeleted = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: AppTheme.mobile,
+      child: AnimatedBuilder(
+        animation: widget.controller,
+        builder: (context, _) {
+          final article = widget.controller.findById(widget.articleId);
+          if (_isDeleted || article == null) {
+            return SpoonFeedSecondaryLayout(
+              title: 'Blog',
+              onBack: () => Navigator.of(context).pop(),
+              child: ListView(
+                children: [
+                  Text(
+                    'Article deleted.',
+                    style: MobileType.body.style(AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: AppSpacing.section),
+                  SizedBox(
+                    width: double.infinity,
+                    child: MobileAction(
+                      'All articles',
+                      () => Navigator.of(context).pop(),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final isSaved = widget.controller.isSaved(article.id);
+          final isOwner = widget.controller.canEditArticle(article);
+          final isStaffMod =
+              !isOwner && widget.controller.canDeleteArticle(article);
+
+          final metadata = widget.showSavedBadgeMetadata && isSaved
+              ? 'SAVED ARTICLE  /  ${article.topic.label.toUpperCase()}'
+              : '${article.topic.label.toUpperCase()}  /  BY ${article.authorName.toUpperCase()}';
+
+          return SpoonFeedSecondaryLayout(
+            title: article.title,
+            metadata: metadata,
+            onBack: () => Navigator.of(context).pop(),
+            titleAction: SpoonFeedCollectionButton.favorite(
+              selected: isSaved,
+              label: isSaved
+                  ? 'Remove from saved articles'
+                  : 'Save to favorites',
+              onPressed: () => _requireAuthOrRun(
+                'Sign in to save articles to your favorites.',
+                () => widget.controller.toggleSaved(article.id),
+              ),
+            ),
+            child: ListView(
+              padding: EdgeInsets.only(
+                bottom:
+                    AppSpacing.margin +
+                    MediaQuery.viewPaddingOf(context).bottom,
+              ),
+              children: [
+                if (article.hasCoverSlot) ...[
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 280),
+                    child: SpoonFeedImage(
+                      image: article.coverImage,
+                      label: article.coverImageLabel ?? article.title,
+                      aspectRatio: 16 / 10,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.section),
+                ],
+                _ArticleBody(body: article.body),
+                if (isOwner) ...[
+                  const SizedBox(height: AppSpacing.section),
+                  _OwnerActionRow(
+                    onEdit: () => _handleEdit(article),
+                    onDelete: () => _handleDelete(article),
+                  ),
+                ] else if (isStaffMod) ...[
+                  const SizedBox(height: AppSpacing.section),
+                  SizedBox(
+                    width: double.infinity,
+                    child: MobileAction(
+                      'Delete article',
+                      () => _handleDelete(article),
+                      style: MobileActionStyle.secondary,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.section),
+                Text(
+                  'Comments (${article.totalCommentCount})',
+                  style: MobileType.section.style(),
+                ),
+                const SizedBox(height: AppSpacing.gap),
+                CommentComposer(
+                  onSubmit: (body) {
+                    if (!widget.controller.isAuthenticated) {
+                      _requireAuthOrRun(
+                        'Sign in to post comments on articles.',
+                        () {},
+                      );
+                      return false;
+                    }
+                    return widget.controller.addComment(article.id, body);
+                  },
+                ),
+                const SizedBox(height: AppSpacing.section),
+                if (article.comments.isEmpty)
+                  const SpoonFeedEmptyState(
+                    heading: 'No comments yet',
+                    description:
+                        'Be the first to share your thoughts on this article.',
+                  )
+                else
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpacing.inset,
+                    children: [
+                      for (final comment in article.comments)
+                        CommentItem(
+                          comment: comment,
+                          onToggleLike: (commentId) => _requireAuthOrRun(
+                            'Sign in to like comments.',
+                            () => widget.controller.toggleCommentLike(
+                              article.id,
+                              commentId,
+                            ),
+                          ),
+                          onPostReply: (parentId, body) {
+                            if (!widget.controller.isAuthenticated) {
+                              _requireAuthOrRun(
+                                'Sign in to reply to comments.',
+                                () {},
+                              );
+                              return false;
+                            }
+                            return widget.controller.addReply(
+                              article.id,
+                              parentId,
+                              body,
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ArticleBody extends StatelessWidget {
+  const _ArticleBody({required this.body});
+
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final blocks = body
+        .split(RegExp(r'\n\s*\n'))
+        .map((block) => block.trim())
+        .where((block) => block.isNotEmpty)
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.inset,
+      children: [
+        for (final block in blocks)
+          if (block.startsWith('## '))
+            Text(block.substring(3).trim(), style: MobileType.section.style())
+          else
+            Text(block, style: MobileType.reading.style()),
+      ],
+    );
+  }
+}
+
+/// Side-by-side Edit and outlined destructive Delete actions matching the Figma
+/// author article detail screen, stacking cleanly on very narrow widths.
+class _OwnerActionRow extends StatelessWidget {
+  const _OwnerActionRow({required this.onEdit, required this.onDelete});
+
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final editButton = MobileAction(
+      'Edit article',
+      onEdit,
+      style: MobileActionStyle.secondary,
+    );
+    final deleteButton = OutlinedButton(
+      onPressed: onDelete,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: AppColors.bgSurface,
+        foregroundColor: AppColors.danger,
+        side: const BorderSide(color: AppColors.danger),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
+        minimumSize: const Size(0, AppDimensions.touch),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.section,
+          vertical: AppSpacing.micro,
+        ),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: MobileAction.labelStyle,
+      ),
+      child: const Text('Delete article', textAlign: TextAlign.center),
+    );
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final minRequired = math.max(
+          const MobileAction('Edit article', null).preferredWidth(context),
+          const MobileAction('Delete article', null).preferredWidth(context),
+        );
+        if ((box.maxWidth - AppSpacing.gap) / 2 < minRequired) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.gap,
+            children: [editButton, deleteButton],
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.gap,
+            children: [
+              Expanded(child: editButton),
+              Expanded(child: deleteButton),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
