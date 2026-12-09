@@ -9,6 +9,9 @@ import 'package:spoonfed_mobile/core/theme/app_theme.dart';
 import 'package:spoonfed_mobile/core/widgets/mobile_actions.dart';
 import 'package:spoonfed_mobile/core/widgets/mobile_chips.dart';
 import 'package:spoonfed_mobile/core/widgets/mobile_feedback.dart';
+import 'package:spoonfed_mobile/features/main/providers/discover_provider.dart';
+import 'package:spoonfed_mobile/features/main/screens/product_detail_page.dart';
+import 'package:spoonfed_mobile/features/main/services/product_service.dart';
 import 'package:spoonfed_mobile/features/profiles/models/history_item.dart';
 import 'package:spoonfed_mobile/features/profiles/models/saved_item.dart';
 import 'package:spoonfed_mobile/features/profiles/models/user_profile.dart';
@@ -135,6 +138,39 @@ class FakeCookieRequest extends CookieRequest {
   }
 }
 
+class _HistoryRequest extends FakeCookieRequest {
+  _HistoryRequest()
+    : super(
+        getOverrides: {
+          '/api/auth/history/': {
+            'items': [
+              {'id': 7, 'barcode': '00123', 'product_name': 'History milk'},
+              {'id': 9, 'barcode': '00456', 'product_name': 'Other milk'},
+            ],
+          },
+          '/api/products/00123/': {
+            'barcode': '00123',
+            'name': 'Fresh detail name',
+          },
+        },
+      );
+
+  final gets = <String>[];
+  final posts = <String>[];
+
+  @override
+  Future<dynamic> get(String url) {
+    gets.add(Uri.parse(url).path);
+    return super.get(url);
+  }
+
+  @override
+  Future<dynamic> post(String url, dynamic data) {
+    posts.add(Uri.parse(url).path);
+    return super.post(url, data);
+  }
+}
+
 Map<String, dynamic> _sampleProfileJson({
   String fullName = 'Sasa',
   String? profilePicture,
@@ -174,30 +210,36 @@ Map<String, dynamic> _sampleProfileJson({
 Future<void> _pumpPushedPage(
   WidgetTester tester,
   CookieRequest request,
-  Widget child,
-) async {
-  await tester.pumpWidget(
-    Provider<CookieRequest>.value(
-      value: request,
-      child: MaterialApp(
-        theme: AppTheme.mobile,
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.of(
-                    context,
-                  ).push(MaterialPageRoute(builder: (_) => child));
-                },
-                child: const Text('__launch__'),
-              ),
+  Widget child, {
+  DiscoverProvider? discoverProvider,
+}) async {
+  Widget app = Provider<CookieRequest>.value(
+    value: request,
+    child: MaterialApp(
+      theme: AppTheme.mobile,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: ElevatedButton(
+              onPressed: () {
+                Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => child));
+              },
+              child: const Text('__launch__'),
             ),
           ),
         ),
       ),
     ),
   );
+  if (discoverProvider != null) {
+    app = ChangeNotifierProvider<DiscoverProvider>.value(
+      value: discoverProvider,
+      child: app,
+    );
+  }
+  await tester.pumpWidget(app);
   await tester.tap(find.text('__launch__'));
   await tester.pumpAndSettle();
 }
@@ -1185,7 +1227,9 @@ void main() {
 
       await _pumpPushedPage(tester, fake, const ViewingHistoryPage());
 
-      await tester.tap(find.text('Remove history item').first);
+      await tester.tap(
+        find.byTooltip('Remove Ultra Milk Low Fat from history'),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Ultra Milk Low Fat'), findsNothing);
       expect(find.text('Oatside Barista'), findsOneWidget);
@@ -1198,5 +1242,50 @@ void main() {
 
       expect(find.text('No recently viewed products'), findsOneWidget);
     });
+
+    testWidgets(
+      'history opens by barcode, reloads on back, removes by record ID',
+      (tester) async {
+        final request = _HistoryRequest();
+        final store = DiscoverProvider(ProductService(request));
+        addTearDown(store.dispose);
+
+        await _pumpPushedPage(
+          tester,
+          request,
+          const ViewingHistoryPage(),
+          discoverProvider: store,
+        );
+
+        await tester.tap(find.text('History milk'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProductDetailPage), findsOneWidget);
+        expect(find.text('Fresh detail name'), findsWidgets);
+        expect(request.gets.where((p) => p.startsWith('/api/products/')), [
+          '/api/products/00123/',
+        ]);
+        expect(request.posts, isEmpty);
+
+        final compare = find.text('+ Compare');
+        await tester.ensureVisible(compare);
+        await tester.tap(compare);
+        await tester.pumpAndSettle();
+        expect(store.isInCompare('00123'), isTrue);
+
+        await tester.tap(find.text('Back'));
+        await tester.pumpAndSettle();
+        expect(
+          request.gets.where((p) => p == '/api/auth/history/'),
+          hasLength(2),
+        );
+
+        await tester.tap(find.byTooltip('Remove Other milk from history'));
+        await tester.pumpAndSettle();
+        expect(request.posts, ['/api/auth/history/9/delete/']);
+        expect(find.byType(ViewingHistoryPage), findsOneWidget);
+        expect(find.text('History milk'), findsOneWidget);
+        expect(find.text('Other milk'), findsNothing);
+      },
+    );
   });
 }
