@@ -58,6 +58,12 @@ class SavedItem {
       id = int.tryParse(match?.group(1) ?? '');
     }
 
+    if (id == null && rawItemType == 'article' && openUrl != null) {
+      final path = Uri.tryParse(openUrl)?.path ?? '';
+      final match = RegExp(r'^/blog/saved/(\d+)/?$').firstMatch(path);
+      id = int.tryParse(match?.group(1) ?? '');
+    }
+
     return SavedItem(
       id: id,
       itemType: rawItemType,
