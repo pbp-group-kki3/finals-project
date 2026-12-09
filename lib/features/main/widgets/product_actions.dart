@@ -12,15 +12,14 @@ String favoriteLabel(String name, bool saved) =>
 /// Favorite and compare behavior shared by the Discover list and the product
 /// page, so both give the same feedback.
 class ProductActions {
-  const ProductActions({required this.onLogin, required this.onOpenComparison});
+  const ProductActions({required this.onLogin});
 
-  // Both come from the shell, which only the Discover tab can reach.
-  final VoidCallback onLogin, onOpenComparison;
+  final VoidCallback onLogin;
 
-  void snack(BuildContext context, String message, {SnackBarAction? action}) {
+  void snack(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message), action: action));
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Toggles the favorite and reports the outcome. Returns the new saved
@@ -51,14 +50,7 @@ class ProductActions {
     }
     switch (provider.toggleCompare(product)) {
       case CompareOutcome.added:
-        final count = provider.compareSelection.length;
-        snack(
-          context,
-          'Added to comparison ($count of ${DiscoverProvider.maxCompare})',
-          action: count >= 2
-              ? SnackBarAction(label: 'Compare', onPressed: onOpenComparison)
-              : null,
-        );
+        return;
       case CompareOutcome.removed:
         snack(context, 'Removed from comparison');
       case CompareOutcome.limitReached:
