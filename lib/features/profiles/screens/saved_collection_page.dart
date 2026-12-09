@@ -8,6 +8,8 @@ import '../../../core/theme/mobile_type.dart';
 import '../../../core/widgets/mobile_actions.dart';
 import '../../../core/widgets/mobile_feedback.dart';
 import '../../../core/widgets/mobile_layouts.dart';
+import '../../blog/controllers/blog_controller.dart';
+import '../../blog/screens/article_detail_page.dart';
 import '../../comparison/screens/comparison_page.dart';
 import '../../food_of_the_day/models/saved_meal.dart';
 import '../../food_of_the_day/screens/saved_meal_page.dart';
@@ -33,6 +35,7 @@ class SavedCollectionPage extends StatefulWidget {
 class _SavedCollectionPageState extends State<SavedCollectionPage> {
   late String _selectedCategory;
   bool _isLoading = true;
+  int? _openingArticleId;
   String? _errorMessage;
   List<SavedItem> _items = const [];
 
@@ -125,13 +128,54 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
     if (item.itemType == 'comparison') {
       final id = item.id;
       if (id == null) {
-        showSpoonFeedSnackBar(context, 'This saved comparison is unavailable.', isError: true);
+        showSpoonFeedSnackBar(
+          context,
+          'This saved comparison is unavailable.',
+          isError: true,
+        );
         return;
       }
       await Navigator.of(context).push<void>(
         MaterialPageRoute(builder: (_) => ComparisonPage(savedId: id)),
       );
       if (mounted) await _loadSavedItems();
+    } else if (item.itemType == 'article') {
+      final id = item.id;
+      if (id == null) {
+        showSpoonFeedSnackBar(
+          context,
+          'This saved article is unavailable.',
+          isError: true,
+        );
+        return;
+      }
+      if (_openingArticleId != null) return;
+      setState(() => _openingArticleId = id);
+      try {
+        final blog = context.read<BlogController>();
+        final snapshot = await blog.openSavedArticle(id);
+        if (!mounted) return;
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => ArticleDetailPage(
+              articleId: snapshot.content.id,
+              controller: blog,
+              snapshot: snapshot,
+            ),
+          ),
+        );
+        if (mounted) await _loadSavedItems();
+      } catch (error) {
+        if (mounted) {
+          showSpoonFeedSnackBar(
+            context,
+            'Could not open saved article. $error',
+            isError: true,
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _openingArticleId = null);
+      }
     } else if (item.itemType == 'meal') {
       await _openSavedMeal(item);
     } else {
@@ -253,7 +297,15 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
                       title: item.title,
                       detail: item.subtitle,
                       onTap: () => _openItem(item),
-                      trailing: item.itemType == 'comparison' && item.id != null
+                      trailing:
+                          item.itemType == 'article' &&
+                              _openingArticleId != null &&
+                              item.id == _openingArticleId
+                          ? const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : item.itemType == 'comparison' && item.id != null
                           ? IconButton(
                               tooltip: 'Remove ${item.title}',
                               icon: const Icon(Icons.delete_outline),

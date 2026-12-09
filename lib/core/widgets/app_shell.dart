@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../features/blog/controllers/blog_controller.dart';
 import 'mobile_layouts.dart';
 import 'mobile_navigation.dart';
 import '../../features/main/screens/discover_page.dart';
@@ -62,7 +64,7 @@ class _AppShellState extends State<AppShell> {
           children: [
             const DiscoverPage(),
             const MealPlanPage(),
-            const BlogPage(),
+            BlogPage(controller: context.read<BlogController?>()),
             ProfilePage(
               onNavigateToDiscover: () => _select(PrimaryDestination.discovery),
             ),
