@@ -748,6 +748,21 @@ void main() {
       expect(find.text('Make SpoonFeed yours'), findsOneWidget);
     });
 
+    testWidgets(
+      'A failed profile refresh keeps the current session signed in',
+      (tester) async {
+        final fake = FakeCookieRequest(
+          isLoggedIn: true,
+          getOverrides: {
+            'profile': {'detail': 'Profile temporarily unavailable.'},
+          },
+        );
+        await _pumpPushedPage(tester, fake, const ProfilePage());
+        expect(fake.loggedIn, isTrue);
+        expect(find.text('Profile temporarily unavailable.'), findsOneWidget);
+      },
+    );
+
     testWidgets('Handles server error when fetching profile', (tester) async {
       final fake = FakeCookieRequest(
         isLoggedIn: true,
