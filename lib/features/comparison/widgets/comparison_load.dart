@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../data/comparison_api.dart';
+import '../services/comparison_api.dart';
 
 /// A new key identifies a new lineup, record, or account. Late responses
 /// belong to the previous widget and cannot populate the new screen.
@@ -19,6 +19,7 @@ class ComparisonLoad<T> extends StatefulWidget {
 
 class _ComparisonLoadState<T> extends State<ComparisonLoad<T>> {
   Widget frame(Widget child) => widget.frame?.call(child) ?? child;
+  // Keep the same request across rebuilds until the user retries or the lineup key changes.
   late Future<T> result = widget.load();
   @override
   Widget build(BuildContext context) => FutureBuilder<T>(

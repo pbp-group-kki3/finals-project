@@ -4,6 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import '../data/blog_api.dart';
 import '../models/blog_article.dart';
 
+enum ArticleDeleteResult { deleted, bookmarkCleanupFailed }
+
 /// Blog state for the Django-backed feed and explicitly injected previews.
 class BlogController extends ChangeNotifier {
   BlogController({
@@ -157,6 +159,23 @@ class BlogController extends ChangeNotifier {
     });
   }
 
+  Future<SavedBlogArticle> openSavedArticle(int id) => _run((version) async {
+    final snapshot = await _api!.savedArticle(id);
+    _check(version);
+    final slug = snapshot.sourceSlug;
+    if (slug != null) {
+      final response = await _api!.send('GET', 'articles/$slug/');
+      _check(version);
+      _store(response['article'] as Json);
+    }
+    return snapshot;
+  });
+
+  Future<void> removeArchivedBookmark(int id) => _run((version) async {
+    await _api!.send('DELETE', 'saved/$id/', csrf: await _token(version));
+    _check(version);
+  });
+
   Future<BlogArticle> publish(
     String? slug,
     String title,
@@ -203,18 +222,44 @@ class BlogController extends ChangeNotifier {
     });
   }
 
-  Future<void> remove(String slug) async {
+  Future<ArticleDeleteResult> remove(String slug) async {
     if (!online) {
       deleteArticle(slug);
-      return;
+      return ArticleDeleteResult.deleted;
     }
-    await _run((v) async {
-      await _api!.send('DELETE', 'articles/$slug/', csrf: await _token(v));
+    return _run((v) async {
+      final csrf = await _token(v);
+      int? bookmarkId;
+      if (_permissions[slug]?.$1 == true) {
+        // After source deletion Django clears article_slug on preserved snapshots.
+        // Resolve this author's current bookmark, including one re-saved in another tab.
+        final saved = await _api!.saved();
+        _check(v);
+        for (final record in saved) {
+          if (record['article_slug'] == slug) {
+            bookmarkId = record['id'] as int;
+            break;
+          }
+        }
+      }
+      await _api!.send('DELETE', 'articles/$slug/', csrf: csrf);
       _check(v);
       _details.remove(slug);
       _permissions.remove(slug);
       _mine.removeWhere((a) => a.id == slug);
       deleteArticle(slug);
+      if (bookmarkId != null) {
+        try {
+          await _api!.send('DELETE', 'saved/$bookmarkId/', csrf: csrf);
+        } catch (error) {
+          _check(v);
+          if (error is! BlogHttpException || error.statusCode != 404) {
+            return ArticleDeleteResult.bookmarkCleanupFailed;
+          }
+        }
+        _check(v);
+      }
+      return ArticleDeleteResult.deleted;
     });
   }
 

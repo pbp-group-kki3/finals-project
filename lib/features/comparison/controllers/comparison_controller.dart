@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
-import '../data/comparison_api.dart';
-import '../data/comparison_models.dart';
+import '../services/comparison_api.dart';
+import '../services/comparison_models.dart';
 
 enum SelectionResult { added, alreadySelected, limitReached }
 
+/// Tracks the active lineup and the saved comparisons for the current account.
 class ComparisonController extends ChangeNotifier {
   ComparisonController(
     this.repository, {
@@ -21,6 +22,7 @@ class ComparisonController extends ChangeNotifier {
   bool _disposed = false;
   bool _expired = false;
   ComparisonResult? _lastPreview;
+  Future<ComparisonResult>? _pendingPreview;
   final _selected = <ComparisonProduct>[];
   final _saved = <int, SavedComparison>{};
   int? _activeSave;
@@ -52,6 +54,7 @@ class ComparisonController extends ChangeNotifier {
     _changed();
   }
 
+  // A response from a previous login must never populate the new account’s collection.
   Future<T> _private<T>(Future<T> Function() call) async {
     syncSession();
     final version = sessionVersion;
@@ -103,16 +106,26 @@ class ComparisonController extends ChangeNotifier {
     _activeSave = null;
     if (next.isEmpty) _lastPreview = null;
     _selectionVersion++;
+    _pendingPreview = null;
     _changed();
   }
 
-  Future<ComparisonResult> preview() async {
+  Future<ComparisonResult> preview() => _pendingPreview ??= _loadPreview();
+
+  Future<ComparisonResult> _loadPreview() async {
     final version = _selectionVersion;
-    final table = await repository.preview(_selected.map((p) => p.id).toList());
-    if (version == _selectionVersion) _lastPreview = table;
-    return table;
+    try {
+      final table = await Future.sync(
+        () => repository.preview(_selected.map((p) => p.id).toList()),
+      );
+      if (version == _selectionVersion) _lastPreview = table;
+      return table;
+    } finally {
+      if (version == _selectionVersion) _pendingPreview = null;
+    }
   }
 
+  /// Reuses the last preview when removing a product leaves just one column.
   ComparisonResult get remainingProduct {
     final table = _lastPreview;
     final id = _selected.firstOrNull?.id;

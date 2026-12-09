@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../profiles/widgets/spoonfed_widgets.dart'
+    show showSpoonFeedSnackBar;
 
 Future<bool> blogAction(
   BuildContext context,
@@ -9,9 +11,7 @@ Future<bool> blogAction(
     return true;
   } catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      showSpoonFeedSnackBar(context, error.toString(), isError: true);
     }
     return false;
   }

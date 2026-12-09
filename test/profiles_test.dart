@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:spoonfed_mobile/features/comparison/controllers/comparison_controller.dart';
+import 'comparison/fixture_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
@@ -1254,6 +1256,72 @@ void main() {
         await tester.tap(find.text('Discover products'));
         await tester.pumpAndSettle();
         expect(discoverTriggered, isTrue);
+      },
+    );
+
+    testWidgets(
+      'Saved comparison opens its snapshot and has a separate remove action',
+      (tester) async {
+        final fake = FakeCookieRequest(
+          isLoggedIn: true,
+          getOverrides: {
+            'category=all': {
+              'category': 'all',
+              'count': 1,
+              'items': [
+                {
+                  'open_url': '/profiles/saved/comparisons/1/',
+                  'item_type': 'comparison',
+                  'title': 'My milk comparison',
+                  'type': 'Comparison',
+                  'metadata': '2 products',
+                },
+              ],
+            },
+          },
+        );
+        final repository = FixtureRepository();
+        await repository.save(
+          ['ultra', 'diamond'],
+          'My milk comparison',
+          'Saved notes',
+        );
+        final controller = ComparisonController(
+          repository,
+          sessionIdentity: () => 'member',
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<ComparisonController>.value(
+            value: controller,
+            child: Provider<CookieRequest>.value(
+              value: fake,
+              child: MaterialApp(
+                theme: AppTheme.mobile,
+                home: const SavedCollectionPage(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('My milk comparison'));
+        await tester.pumpAndSettle();
+        expect(find.text('Saved notes'), findsOneWidget);
+        expect(find.text('Edit details'), findsOneWidget);
+        expect(find.text('Back to Saved'), findsNothing);
+        expect(find.byTooltip('Save comparison'), findsNothing);
+        expect(find.byTooltip('Saved comparison'), findsNothing);
+        expect(find.byType(AlertDialog), findsNothing);
+
+        await tester.tap(find.text('Back'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Remove My milk comparison'));
+        await tester.pumpAndSettle();
+        expect(find.text('Remove saved comparison?'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.text('My milk comparison'), findsOneWidget);
       },
     );
 

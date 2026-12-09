@@ -165,6 +165,19 @@ class BlogArticle {
   }
 }
 
+/// Content preserved when a reader bookmarks a post. Its source may later disappear.
+class SavedBlogArticle {
+  const SavedBlogArticle({
+    required this.id,
+    required this.sourceSlug,
+    required this.content,
+  });
+
+  final int id;
+  final String? sourceSlug;
+  final BlogArticle content;
+}
+
 /// Formats relative timestamps concisely for comment items.
 String formatBlogRelativeTime(DateTime timestamp, {DateTime? now}) {
   final reference = now ?? DateTime.now();

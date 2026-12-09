@@ -7,11 +7,12 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/theme/mobile_type.dart';
 import '../../../core/widgets/app_shell.dart';
+import '../../../core/widgets/mobile_actions.dart';
 import '../../../core/widgets/mobile_chips.dart';
 import '../../../core/widgets/mobile_search.dart';
 import '../../../core/widgets/mobile_navigation.dart';
 import '../../comparison/controllers/comparison_controller.dart';
-import '../../comparison/data/discovery_comparison_product.dart';
+import '../../comparison/services/discovery_comparison_product.dart';
 import '../../comparison/screens/comparison_page.dart';
 import '../../comparison/widgets/comparison_scope.dart';
 import '../../comparison/widgets/comparison_tray.dart';
@@ -118,8 +119,9 @@ class _DiscoverViewState extends State<_DiscoverView> {
     super.dispose();
   }
 
-  // The meal card is a bonus: if today's meal fails to load, Discover simply
-  // shows without it instead of surfacing an error.
+  void _openDailyMeal() =>
+      AppShell.openSecondary(context, SecondaryDestination.foodOfTheDay);
+
   Future<void> _loadMeal() async {
     final service = FoodOfTheDayService(context.read<CookieRequest>());
     final result = await service.fetchTodayAndPastMeals();
@@ -276,17 +278,16 @@ class _DiscoverViewState extends State<_DiscoverView> {
   List<Widget> _content(DiscoverProvider provider) {
     return [
       const SizedBox(height: 16),
-      if (_meal?.recipe != null) ...[
+      if (_meal?.recipe != null)
         FoodOfTheDayBanner(
           meal: _meal!,
-          onOpen: () => AppShell.openSecondary(
-            context,
-            SecondaryDestination.foodOfTheDay,
-          ),
+          onOpen: _openDailyMeal,
           onSave: _saveMeal,
-        ),
-        const SizedBox(height: 16),
-      ],
+        )
+      else
+        MobileAction('Food of the Day', _openDailyMeal,
+            style: MobileActionStyle.secondary),
+      const SizedBox(height: AppSpacing.section),
       Text('Discover products', style: MobileType.page.style()),
       const SizedBox(height: 8),
       _searchRow(),

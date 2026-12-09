@@ -8,6 +8,8 @@ import '../../../core/widgets/mobile_actions.dart';
 import '../../../core/widgets/mobile_controls.dart';
 import '../../../core/widgets/mobile_feedback.dart';
 import '../../../core/widgets/mobile_layouts.dart';
+import '../../profiles/widgets/spoonfed_widgets.dart'
+    show showSpoonFeedConfirmDialog, showSpoonFeedSnackBar;
 import '../controllers/blog_controller.dart';
 import '../models/blog_article.dart';
 import '../widgets/comment_composer.dart';
@@ -25,9 +27,11 @@ class ArticleDetailPage extends StatefulWidget {
     required this.controller,
     this.onRequireAuth,
     this.showSavedBadgeMetadata = false,
+    this.snapshot,
   });
 
   final String articleId;
+  final SavedBlogArticle? snapshot;
   final BlogController controller;
 
   /// Optional future auth hook invoked when a guest triggers a protected action.
@@ -42,6 +46,7 @@ class ArticleDetailPage extends StatefulWidget {
 
 class _ArticleDetailPageState extends State<ArticleDetailPage> {
   bool _isDeleted = false;
+  late final int _openedVersion = widget.controller.sessionVersion;
 
   void _requireAuthOrRun(String reason, VoidCallback action) {
     if (widget.controller.isAuthenticated) {
@@ -85,22 +90,55 @@ class _ArticleDetailPageState extends State<ArticleDetailPage> {
     final confirmed = await showDeleteArticleDialog(
       context,
       articleTitle: article.title,
+      removeBookmark:
+          widget.controller.canEditArticle(article) &&
+          widget.controller.isSaved(article.id),
     );
     if (!confirmed || !mounted || version != widget.controller.sessionVersion) {
       return;
     }
-    if (!await blogAction(
-          context,
-          () => widget.controller.remove(article.id),
-        ) ||
-        !mounted) {
+    late ArticleDeleteResult result;
+    final deleted = await blogAction(context, () async {
+      result = await widget.controller.remove(article.id);
+    });
+    if (!mounted || !deleted || version != widget.controller.sessionVersion) {
       return;
     }
+    final cleanupFailed = result == ArticleDeleteResult.bookmarkCleanupFailed;
+    showSpoonFeedSnackBar(
+      context,
+      cleanupFailed
+          ? 'Article deleted. Open Saved articles to remove the remaining copy.'
+          : 'Article deleted successfully.',
+      isError: cleanupFailed,
+    );
     if (widget.controller.online) {
       Navigator.of(context).pop();
       return;
     }
     setState(() => _isDeleted = true);
+  }
+
+  Future<void> _removeArchivedCopy(SavedBlogArticle snapshot) async {
+    final confirmed = await showSpoonFeedConfirmDialog(
+      context,
+      title: 'Remove saved article?',
+      description:
+          'The original article is unavailable. Removing this saved copy is permanent.',
+      confirmLabel: 'Remove',
+    );
+    if (!mounted ||
+        !confirmed ||
+        _openedVersion != widget.controller.sessionVersion) {
+      return;
+    }
+    final removed = await blogAction(
+      context,
+      () => widget.controller.removeArchivedBookmark(snapshot.id),
+    );
+    if (!mounted || !removed) return;
+    showSpoonFeedSnackBar(context, 'Article removed from Saved.');
+    Navigator.of(context).pop();
   }
 
   @override
@@ -110,7 +148,19 @@ class _ArticleDetailPageState extends State<ArticleDetailPage> {
       child: AnimatedBuilder(
         animation: widget.controller,
         builder: (context, _) {
-          final article = widget.controller.findById(widget.articleId);
+          final snapshot = widget.snapshot;
+          if (snapshot != null &&
+              _openedVersion != widget.controller.sessionVersion) {
+            return SpoonFeedSecondaryLayout(
+              title: 'Saved article',
+              onBack: () => Navigator.of(context).pop(),
+              child: const Text(
+                'Reopen your saved collection to view this article.',
+              ),
+            );
+          }
+          final source = widget.controller.findById(widget.articleId);
+          final article = snapshot?.content ?? source;
           if (_isDeleted || article == null) {
             return SpoonFeedSecondaryLayout(
               title: 'Blog',
@@ -134,12 +184,17 @@ class _ArticleDetailPageState extends State<ArticleDetailPage> {
             );
           }
 
-          final isSaved = widget.controller.isSaved(article.id);
-          final isOwner = widget.controller.canEditArticle(article);
+          final archived = snapshot != null && snapshot.sourceSlug == null;
+          final isSaved = archived || widget.controller.isSaved(article.id);
+          final isOwner =
+              source != null && widget.controller.canEditArticle(source);
           final isStaffMod =
-              !isOwner && widget.controller.canDeleteArticle(article);
+              snapshot == null &&
+              !isOwner &&
+              widget.controller.canDeleteArticle(article);
 
-          final metadata = widget.showSavedBadgeMetadata && isSaved
+          final metadata =
+              (snapshot != null || widget.showSavedBadgeMetadata) && isSaved
               ? 'SAVED ARTICLE  /  ${article.topic.label.toUpperCase()}'
               : '${article.topic.label.toUpperCase()}  /  BY ${article.authorName.toUpperCase()}';
 
@@ -152,13 +207,15 @@ class _ArticleDetailPageState extends State<ArticleDetailPage> {
               label: isSaved
                   ? 'Remove from saved articles'
                   : 'Save to favorites',
-              onPressed: () => _requireAuthOrRun(
-                'Sign in to save articles to your favorites.',
-                () => blogAction(
-                  context,
-                  () => widget.controller.saveHeart(article.id),
-                ),
-              ),
+              onPressed: archived
+                  ? () => _removeArchivedCopy(snapshot)
+                  : () => _requireAuthOrRun(
+                      'Sign in to save articles to your favorites.',
+                      () => blogAction(
+                        context,
+                        () => widget.controller.saveHeart(article.id),
+                      ),
+                    ),
             ),
             child: ListView(
               padding: EdgeInsets.only(
@@ -183,8 +240,8 @@ class _ArticleDetailPageState extends State<ArticleDetailPage> {
                 if (isOwner) ...[
                   const SizedBox(height: AppSpacing.section),
                   _OwnerActionRow(
-                    onEdit: () => _handleEdit(article),
-                    onDelete: () => _handleDelete(article),
+                    onEdit: () => _handleEdit(source),
+                    onDelete: () => _handleDelete(source),
                   ),
                 ] else if (isStaffMod) ...[
                   const SizedBox(height: AppSpacing.section),
@@ -197,71 +254,75 @@ class _ArticleDetailPageState extends State<ArticleDetailPage> {
                     ),
                   ),
                 ],
-                const SizedBox(height: AppSpacing.section),
-                Text(
-                  'Comments (${article.totalCommentCount})',
-                  style: MobileType.section.style(),
-                ),
-                const SizedBox(height: AppSpacing.gap),
-                CommentComposer(
-                  onSubmit: (body) async {
-                    if (!widget.controller.isAuthenticated) {
-                      _requireAuthOrRun(
-                        'Sign in to post comments on articles.',
-                        () {},
-                      );
-                      return false;
-                    }
-                    return blogAction(
-                      context,
-                      () => widget.controller.postText(article.id, body),
-                    );
-                  },
-                ),
-                const SizedBox(height: AppSpacing.section),
-                if (article.comments.isEmpty)
-                  const SpoonFeedEmptyState(
-                    heading: 'No comments yet',
-                    description:
-                        'Be the first to share your thoughts on this article.',
-                  )
-                else
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: AppSpacing.inset,
-                    children: [
-                      for (final comment in article.comments)
-                        CommentItem(
-                          key: ValueKey(comment.id),
-                          comment: comment,
-                          onToggleLike: (commentId) => _requireAuthOrRun(
-                            'Sign in to like comments.',
-                            () => blogAction(
-                              context,
-                              () =>
-                                  widget.controller.like(article.id, commentId),
-                            ),
-                          ),
-                          onPostReply: (parentId, body) async {
-                            if (!widget.controller.isAuthenticated) {
-                              _requireAuthOrRun(
-                                'Sign in to reply to comments.',
-                                () {},
-                              );
-                              return false;
-                            }
-                            return blogAction(
-                              context,
-                              () => widget.controller.postText(
-                                article.id,
-                                body,
-                                parentId,
-                              ),
-                            );
-                          },
-                        ),
-                    ],
+                if (snapshot == null) ...[
+                  const SizedBox(height: AppSpacing.section),
+                  Text(
+                    'Comments (${article.totalCommentCount})',
+                    style: MobileType.section.style(),
                   ),
+                  const SizedBox(height: AppSpacing.gap),
+                  CommentComposer(
+                    onSubmit: (body) async {
+                      if (!widget.controller.isAuthenticated) {
+                        _requireAuthOrRun(
+                          'Sign in to post comments on articles.',
+                          () {},
+                        );
+                        return false;
+                      }
+                      return blogAction(
+                        context,
+                        () => widget.controller.postText(article.id, body),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.section),
+                  if (article.comments.isEmpty)
+                    const SpoonFeedEmptyState(
+                      heading: 'No comments yet',
+                      description:
+                          'Be the first to share your thoughts on this article.',
+                    )
+                  else
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppSpacing.inset,
+                      children: [
+                        for (final comment in article.comments)
+                          CommentItem(
+                            key: ValueKey(comment.id),
+                            comment: comment,
+                            onToggleLike: (commentId) => _requireAuthOrRun(
+                              'Sign in to like comments.',
+                              () => blogAction(
+                                context,
+                                () => widget.controller.like(
+                                  article.id,
+                                  commentId,
+                                ),
+                              ),
+                            ),
+                            onPostReply: (parentId, body) async {
+                              if (!widget.controller.isAuthenticated) {
+                                _requireAuthOrRun(
+                                  'Sign in to reply to comments.',
+                                  () {},
+                                );
+                                return false;
+                              }
+                              return blogAction(
+                                context,
+                                () => widget.controller.postText(
+                                  article.id,
+                                  body,
+                                  parentId,
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                ],
               ],
             ),
           );

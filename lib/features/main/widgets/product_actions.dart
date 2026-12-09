@@ -48,16 +48,11 @@ class ProductActions {
       showLoginPrompt(context, 'Log in to compare products.', onLogin);
       return;
     }
-    switch (provider.toggleCompare(product)) {
-      case CompareOutcome.added:
-        return;
-      case CompareOutcome.removed:
-        snack(context, 'Removed from comparison');
-      case CompareOutcome.limitReached:
-        snack(
-          context,
-          'You can compare up to ${DiscoverProvider.maxCompare} products.',
-        );
+    if (provider.toggleCompare(product) == CompareOutcome.limitReached) {
+      snack(
+        context,
+        'You can compare up to ${DiscoverProvider.maxCompare} products.',
+      );
     }
   }
 }

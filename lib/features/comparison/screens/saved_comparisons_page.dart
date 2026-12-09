@@ -5,14 +5,15 @@ import '../../../core/theme/mobile_type.dart';
 import '../../../core/widgets/mobile_layouts.dart';
 import '../../../core/widgets/mobile_controls.dart';
 import '../controllers/comparison_controller.dart';
-import '../data/comparison_models.dart';
-import '../data/comparison_api.dart';
+import '../services/comparison_models.dart';
+import '../services/comparison_api.dart';
 import '../widgets/comparison_scope.dart';
 import '../widgets/comparison_load.dart';
 import 'comparison_page.dart';
 
 enum SavedViewState { ready, loading, error }
 
+/// Lists the member’s saved lineups. Tapping a row reopens it by its saved record ID.
 class SavedComparisonsPage extends StatelessWidget {
   const SavedComparisonsPage({
     super.key,

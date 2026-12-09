@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
+import '../../features/blog/controllers/blog_controller.dart';
 import 'mobile_layouts.dart';
 import 'mobile_navigation.dart';
 import '../../features/main/screens/discover_page.dart';
@@ -97,7 +98,7 @@ class _AppShellState extends State<AppShell> {
               const MealPlanPage()
             else
               const SizedBox.shrink(),
-            const BlogPage(),
+            BlogPage(controller: context.read<BlogController?>()),
             ProfilePage(
               onNavigateToDiscover: () => _select(PrimaryDestination.discovery),
             ),

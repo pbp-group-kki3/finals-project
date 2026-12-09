@@ -51,6 +51,11 @@ BlogArticle readArticle(Json j, {bool detail = false}) {
   );
 }
 
+class BlogHttpException extends FormatException {
+  const BlogHttpException(this.statusCode, String message) : super(message);
+  final int statusCode;
+}
+
 class BlogApi {
   BlogApi(this.session, {http.Client? client})
     : client = client ?? http.Client() {
@@ -112,7 +117,8 @@ class BlogApi {
     if (response.statusCode < 200 ||
         response.statusCode >= 300 ||
         data['ok'] != true) {
-      throw FormatException(
+      throw BlogHttpException(
+        response.statusCode,
         'HTTP ${response.statusCode}: ${data["errors"] ?? data["message"] ?? data["detail"] ?? "Request failed"}',
       );
     }
@@ -136,5 +142,34 @@ class BlogApi {
 
   Future<List<Json>> saved() async =>
       ((await send('GET', 'saved/'))['saved_articles'] as List).cast<Json>();
+  Future<SavedBlogArticle> savedArticle(int id) async {
+    final record = (await snapshot(id))['saved_article'] as Json;
+    final data = record['snapshot_data'] as Json;
+    final slug = record['article_slug'] as String?;
+    final cover = record['cover_image'] as String?;
+    return SavedBlogArticle(
+      id: record['id'] as int,
+      sourceSlug: slug,
+      content: BlogArticle(
+        id: slug ?? 'saved/$id',
+        title: data['title'] as String,
+        topic: topicKeys.entries
+            .singleWhere((entry) => entry.value == data['topic'])
+            .key,
+        authorName: data['author_name'] as String,
+        summary: data['summary'] as String? ?? '',
+        body: data['body'] as String,
+        createdAt: DateTime.parse(
+          (data['published_at'] ?? record['created_at']) as String,
+        ),
+        coverImage: cover == null || cover.isEmpty
+            ? null
+            : NetworkImage(
+                Uri.parse(ApiConfig.baseUrl).resolve(cover).toString(),
+              ),
+      ),
+    );
+  }
+
   Future<Json> snapshot(int id) => send('GET', 'saved/$id/');
 }
