@@ -70,7 +70,7 @@ Future<void> showComparisonProductDetails(
       originLabel: 'Compare',
       sourceLabel: product is DiscoveryComparisonProduct
           ? 'Source: Discovery product summary.'
-          : 'Source: local comparison data.',
+          : 'Source: SpoonFeed comparison.',
     );
   }
 
@@ -158,12 +158,18 @@ ProductDetail _detailSnapshot(
   final summary = item is DiscoveryComparisonProduct
       ? item.source
       : Product(
-          barcode: '',
+          barcode: item.id,
           name: item.name,
-          brand: '',
+          brand: item.columnLabel == item.name ? '' : item.columnLabel,
           quantity: '',
-          imageUrl: '',
-          grade: item.grade ?? '?',
+          imageUrl: item.image is NetworkImage
+              ? (item.image as NetworkImage).url
+              : '',
+          grade:
+              item.grade ??
+              (score == null
+                  ? '?'
+                  : values['SpoonFeed grade']!.split(' ').first),
           score: score == null ? null : double.tryParse(score),
           nutriScore: values['Nutri-Score'] ?? '?',
           greenScore: values['Green-Score'] ?? '?',
