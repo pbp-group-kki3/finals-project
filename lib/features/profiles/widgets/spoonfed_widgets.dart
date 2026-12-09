@@ -7,7 +7,6 @@ import '../../../core/theme/mobile_type.dart';
 import '../../../core/widgets/mobile_actions.dart';
 import '../../../core/widgets/mobile_feedback.dart';
 
-
 class SpoonFeedProfileTheme extends StatelessWidget {
   final Widget child;
 
@@ -38,7 +37,6 @@ class SpoonFeedFooter extends StatelessWidget {
     );
   }
 }
-
 
 class SpoonFeedListItem extends StatelessWidget {
   final String title;
@@ -113,7 +111,6 @@ class SpoonFeedMenuEntry {
   });
 }
 
-
 class SpoonFeedGroupedMenuCard extends StatelessWidget {
   final List<SpoonFeedMenuEntry> entries;
 
@@ -140,7 +137,9 @@ class SpoonFeedGroupedMenuCard extends StatelessWidget {
             InkWell(
               onTap: entries[i].onTap,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: AppDimensions.touch),
+                constraints: const BoxConstraints(
+                  minHeight: AppDimensions.touch,
+                ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.inset,
@@ -178,7 +177,6 @@ class SpoonFeedGroupedMenuCard extends StatelessWidget {
   }
 }
 
-
 class SpoonFeedDangerNotice extends StatelessWidget {
   final String message;
 
@@ -198,7 +196,6 @@ class SpoonFeedDangerNotice extends StatelessWidget {
   }
 }
 
-
 class SpoonFeedTextField extends StatelessWidget {
   final String label;
   final String placeholder;
@@ -209,6 +206,7 @@ class SpoonFeedTextField extends StatelessWidget {
   final String? errorText;
   final String? helperText;
   final bool compactLabel;
+  final bool readOnly;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
@@ -223,16 +221,15 @@ class SpoonFeedTextField extends StatelessWidget {
     this.errorText,
     this.helperText,
     this.compactLabel = false,
+    this.readOnly = false,
     this.onChanged,
     this.onSubmitted,
   });
 
   @override
   Widget build(BuildContext context) {
-    final labelStyle = (compactLabel
-            ? MobileType.metadataStrong
-            : MobileType.control)
-        .style();
+    final labelStyle =
+        (compactLabel ? MobileType.metadataStrong : MobileType.control).style();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -243,6 +240,7 @@ class SpoonFeedTextField extends StatelessWidget {
           child: TextField(
             controller: controller,
             obscureText: obscureText,
+            readOnly: readOnly,
             enableSuggestions: !obscureText,
             autocorrect: !obscureText,
             keyboardType: keyboardType,
@@ -282,10 +280,7 @@ class SpoonFeedTextField extends StatelessWidget {
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.control),
-                borderSide: const BorderSide(
-                  color: AppColors.danger,
-                  width: 2,
-                ),
+                borderSide: const BorderSide(color: AppColors.danger, width: 2),
               ),
               suffixIcon: suffixIcon,
             ),
@@ -293,7 +288,10 @@ class SpoonFeedTextField extends StatelessWidget {
         ),
         if (helperText != null) ...[
           const SizedBox(height: AppSpacing.gap),
-          Text(helperText!, style: MobileType.secondary.style(AppColors.textMuted)),
+          Text(
+            helperText!,
+            style: MobileType.secondary.style(AppColors.textMuted),
+          ),
         ],
       ],
     );
@@ -379,7 +377,6 @@ class SpoonFeedPickerField extends StatelessWidget {
     );
   }
 }
-
 
 class SpoonFeedStackedActions extends StatelessWidget {
   final MobileAction primary;
@@ -536,17 +533,20 @@ void showSpoonFeedSnackBar(
   String message, {
   bool isError = false,
 }) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(
-        message,
-        style: MobileType.body.style(AppColors.textOnBrand),
+  // Replace any visible message so the latest feedback shows right away.
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: MobileType.body.style(AppColors.textOnBrand),
+        ),
+        backgroundColor: isError ? AppColors.danger : AppColors.bgFeature,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
       ),
-      backgroundColor: isError ? AppColors.danger : AppColors.bgFeature,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.control),
-      ),
-    ),
-  );
+    );
 }
