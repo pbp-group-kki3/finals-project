@@ -1,4 +1,5 @@
 import 'fixture_repository.dart';
+import 'package:spoonfed_mobile/features/comparison/widgets/comparison_table.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -6,7 +7,7 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:spoonfed_mobile/features/main/models/product.dart';
 import 'package:spoonfed_mobile/features/main/providers/discover_provider.dart';
 import 'package:spoonfed_mobile/features/main/services/product_service.dart';
-import 'package:spoonfed_mobile/features/comparison/data/discovery_comparison_product.dart';
+import 'package:spoonfed_mobile/features/comparison/services/discovery_comparison_product.dart';
 import 'package:spoonfed_mobile/features/main/widgets/product_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
@@ -14,8 +15,8 @@ import 'package:spoonfed_mobile/core/theme/app_theme.dart';
 import 'package:spoonfed_mobile/features/main/screens/product_detail_page.dart';
 import 'package:spoonfed_mobile/core/widgets/mobile_controls.dart';
 import 'package:spoonfed_mobile/features/comparison/controllers/comparison_controller.dart';
-import 'package:spoonfed_mobile/features/comparison/data/comparison_fixtures.dart';
-import 'package:spoonfed_mobile/features/comparison/data/comparison_models.dart';
+import 'package:spoonfed_mobile/features/comparison/services/comparison_fixtures.dart';
+import 'package:spoonfed_mobile/features/comparison/services/comparison_models.dart';
 import 'package:spoonfed_mobile/features/comparison/screens/comparison_page.dart';
 import 'package:spoonfed_mobile/features/comparison/screens/saved_comparisons_page.dart';
 import 'package:spoonfed_mobile/features/comparison/widgets/comparison_tray.dart';
@@ -475,6 +476,10 @@ void main() {
       await t.tap(submit);
       await t.pumpAndSettle();
       expect(find.byTooltip('Saved comparison'), findsOneWidget);
+      expect(
+        find.widgetWithText(SnackBar, 'Comparison saved.'),
+        findsOneWidget,
+      );
       expect(c.saved.single.name, 'Breakfast');
       await t.pumpWidget(const SizedBox());
       await t.pump();
@@ -484,7 +489,11 @@ void main() {
       await t.tap(find.text('Breakfast'));
       await t.pumpAndSettle();
       expect(find.text('Note'), findsOneWidget);
-      await t.tap(find.text('Edit details'));
+      final editButton = find.widgetWithText(OutlinedButton, 'Edit details');
+      final content = find.byType(ComparisonTable);
+      expect(t.getTopLeft(editButton).dx, t.getTopLeft(content).dx);
+      expect(t.getSize(editButton).width, t.getSize(content).width);
+      await t.tap(editButton);
       await t.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(
@@ -498,7 +507,7 @@ void main() {
       await t.enterText(find.byType(TextField).first, 'Updated');
       await t.tap(find.text('Save changes'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Back to Saved'));
+      await t.tap(find.text('Back'));
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Delete Updated'));
       await t.pumpAndSettle();
@@ -534,6 +543,13 @@ void main() {
       expect(requested, 'ultra');
       await t.tap(find.text('Add product'));
       expect(requested, 'add');
+      c.add(fixtureProducts[2]);
+      await t.pumpAndSettle();
+      expect(find.text('Discover'), findsNothing);
+      expect(find.text('Add product'), findsNothing);
+      c.remove(fixtureProducts[2].id);
+      await t.pumpAndSettle();
+      expect(find.text('Add product'), findsOneWidget);
       await t.tap(find.byTooltip('Save comparison'));
       await t.pumpAndSettle();
       await t.tap(find.text('Log in'));
@@ -549,7 +565,12 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.widgetWithText(FilledButton, 'Remove product'));
       await t.pumpAndSettle();
+      expect(
+        find.widgetWithText(SnackBar, 'Product removed from comparison.'),
+        findsOneWidget,
+      );
       expect(c.selected.single.id, 'diamond');
+      expect(find.text('Add product'), findsOneWidget);
       await t.tap(find.text('Back'));
       expect(requested, 'back');
     },

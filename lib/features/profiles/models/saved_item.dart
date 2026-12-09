@@ -20,7 +20,6 @@ class SavedCategory {
   }
 }
 
-
 class SavedItem {
   final int? id;
   final String itemType;
@@ -50,16 +49,29 @@ class SavedItem {
     final rawItemType = (json['item_type'] ?? rawType.toLowerCase()).toString();
     final createdRaw = json['created_at']?.toString();
 
+    final openUrl = json['open_url']?.toString();
+    var id = int.tryParse((json['id'] ?? '').toString());
+    if (id == null && rawItemType == 'comparison' && openUrl != null) {
+      // Older Profile responses identify the snapshot only in its detail link.
+      final path = Uri.tryParse(openUrl)?.path ?? '';
+      final match = RegExp(r'^/profiles/saved/comparisons/(\d+)/?$').firstMatch(path);
+      id = int.tryParse(match?.group(1) ?? '');
+    }
+
+    if (id == null && rawItemType == 'article' && openUrl != null) {
+      final path = Uri.tryParse(openUrl)?.path ?? '';
+      final match = RegExp(r'^/blog/saved/(\d+)/?$').firstMatch(path);
+      id = int.tryParse(match?.group(1) ?? '');
+    }
+
     return SavedItem(
-      id: json['id'] is int
-          ? json['id'] as int
-          : int.tryParse((json['id'] ?? '').toString()),
+      id: id,
       itemType: rawItemType,
       title: (json['title'] ?? 'Saved item').toString(),
       type: rawType,
       metadata: (json['metadata'] ?? '').toString(),
       createdAt: createdRaw != null ? DateTime.tryParse(createdRaw) : null,
-      openUrl: json['open_url']?.toString(),
+      openUrl: openUrl,
       removeUrl: json['remove_url']?.toString(),
     );
   }
