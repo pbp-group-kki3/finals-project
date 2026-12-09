@@ -8,6 +8,7 @@ import '../../../core/theme/mobile_type.dart';
 import '../../../core/widgets/mobile_actions.dart';
 import '../../../core/widgets/mobile_feedback.dart';
 import '../../../core/widgets/mobile_layouts.dart';
+import '../../comparison/screens/comparison_page.dart';
 import '../../food_of_the_day/models/saved_meal.dart';
 import '../../food_of_the_day/screens/saved_meal_page.dart';
 import '../../food_of_the_day/services/food_of_the_day_service.dart';
@@ -117,6 +118,24 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
         'Could not remove saved item.',
         isError: true,
       );
+    }
+  }
+
+  Future<void> _openItem(SavedItem item) async {
+    if (item.itemType == 'comparison') {
+      final id = item.id;
+      if (id == null) {
+        showSpoonFeedSnackBar(context, 'This saved comparison is unavailable.', isError: true);
+        return;
+      }
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => ComparisonPage(savedId: id)),
+      );
+      if (mounted) await _loadSavedItems();
+    } else if (item.itemType == 'meal') {
+      await _openSavedMeal(item);
+    } else {
+      await _confirmRemoveItem(item);
     }
   }
 
@@ -233,9 +252,14 @@ class _SavedCollectionPageState extends State<SavedCollectionPage> {
                     child: SpoonFeedListItem(
                       title: item.title,
                       detail: item.subtitle,
-                      onTap: () => item.itemType == 'meal'
-                          ? _openSavedMeal(item)
-                          : _confirmRemoveItem(item),
+                      onTap: () => _openItem(item),
+                      trailing: item.itemType == 'comparison' && item.id != null
+                          ? IconButton(
+                              tooltip: 'Remove ${item.title}',
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () => _confirmRemoveItem(item),
+                            )
+                          : null,
                     ),
                   ),
                 ),

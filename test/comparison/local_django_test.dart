@@ -216,7 +216,7 @@ void main() {
       await t.tap(find.widgetWithText(FilledButton, 'Save changes'));
       await _until(t, find.text('UI edited').hitTestable());
       await t.pumpAndSettle();
-      await t.tap(find.text('Back to Saved'));
+      await t.tap(find.text('Back'));
       await _until(t, find.byTooltip('Delete UI edited'));
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Delete UI edited'));

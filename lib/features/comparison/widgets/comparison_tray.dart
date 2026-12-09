@@ -23,89 +23,107 @@ class ComparisonTray extends StatelessWidget {
     builder: (context, _) {
       final items = controller.selected;
       if (items.isEmpty) return const SizedBox.shrink();
-      return ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1120),
-        child: Material(
-          color: AppColors.bgSurface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            side: const BorderSide(color: AppColors.borderDefault),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.inset),
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final scale = MediaQuery.textScalerOf(context);
-                final wide =
-                    box.maxWidth >= 820 && box.maxWidth >= scale.scale(820);
-                final count = Semantics(
-                  liveRegion: limitReached,
-                  child: Text(
-                    '${items.length} of 3 selected',
-                    style: MobileType.control.style(),
-                  ),
-                );
-                final clear = TextButton(
-                  onPressed: controller.clear,
-                  child: const Text('Clear all'),
-                );
-                final compare = FilledButton(
-                  onPressed: controller.canCompare ? onCompare : null,
-                  child: const Text('Compare now'),
-                );
-                final slots = <Widget>[
-                  for (var i = 0; i < ComparisonController.limit; i++)
-                    _Slot(
-                      product: i < items.length ? items[i] : null,
-                      wide: wide,
-                      onAdd: onAddProduct,
-                      onRemove: i < items.length
-                          ? () => controller.remove(items[i].id)
-                          : null,
+      return _SelectionFade(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1120),
+          child: Material(
+            color: AppColors.bgSurface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              side: const BorderSide(color: AppColors.borderDefault),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.inset),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final scale = MediaQuery.textScalerOf(context);
+                  final wide =
+                      box.maxWidth >= 820 && box.maxWidth >= scale.scale(820);
+                  final count = Semantics(
+                    liveRegion: limitReached,
+                    child: Text(
+                      '${items.length} of 3 selected',
+                      style: MobileType.control.style(),
                     ),
-                ];
-                if (wide) {
-                  return Row(
-                    spacing: AppSpacing.gap,
+                  );
+                  final clear = TextButton(
+                    onPressed: controller.clear,
+                    child: const Text('Clear all'),
+                  );
+                  final compare = FilledButton(
+                    onPressed: controller.canCompare ? onCompare : null,
+                    child: const Text('Compare now'),
+                  );
+                  final slots = <Widget>[
+                    for (var i = 0; i < ComparisonController.limit; i++)
+                      _Slot(
+                        product: i < items.length ? items[i] : null,
+                        wide: wide,
+                        onAdd: onAddProduct,
+                        onRemove: i < items.length
+                            ? () => controller.remove(items[i].id)
+                            : null,
+                      ),
+                  ];
+                  if (wide) {
+                    return Row(
+                      spacing: AppSpacing.gap,
+                      children: [
+                        for (final slot in slots) Expanded(child: slot),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [count, clear],
+                        ),
+                        compare,
+                      ],
+                    );
+                  }
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final slot in slots) Expanded(child: slot),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
+                      OverflowBar(
+                        alignment: MainAxisAlignment.spaceBetween,
                         children: [count, clear],
                       ),
+                      Wrap(
+                        spacing: AppSpacing.gap,
+                        runSpacing: AppSpacing.gap,
+                        children: [
+                          for (final slot in slots)
+                            SizedBox(
+                              width: (box.maxWidth - AppSpacing.gap) / 2,
+                              child: slot,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.inset),
                       compare,
                     ],
                   );
-                }
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    OverflowBar(
-                      alignment: MainAxisAlignment.spaceBetween,
-                      children: [count, clear],
-                    ),
-                    Wrap(
-                      spacing: AppSpacing.gap,
-                      runSpacing: AppSpacing.gap,
-                      children: [
-                        for (final slot in slots)
-                          SizedBox(
-                            width: (box.maxWidth - AppSpacing.gap) / 2,
-                            child: slot,
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.inset),
-                    compare,
-                  ],
-                );
-              },
+                },
+              ),
             ),
           ),
         ),
       );
     },
+  );
+}
+
+class _SelectionFade extends StatelessWidget {
+  const _SelectionFade({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 160),
+    builder: (context, opacity, child) =>
+        Opacity(opacity: opacity, child: child),
+    child: child,
   );
 }
 
@@ -137,36 +155,39 @@ class _Slot extends StatelessWidget {
         ),
       );
     }
-    return Container(
-      height: height,
-      padding: const EdgeInsetsDirectional.only(start: 8),
-      decoration: BoxDecoration(
-        color: AppColors.bgCanvas,
-        borderRadius: BorderRadius.circular(AppRadius.control),
-      ),
-      child: Row(
-        children: [
-          _GradeBadge(p.grade),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Tooltip(
-              message: p.name,
-              child: Text(
-                p.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: MobileType.control.style(),
+    return _SelectionFade(
+      key: ValueKey(p.id),
+      child: Container(
+        height: height,
+        padding: const EdgeInsetsDirectional.only(start: 8),
+        decoration: BoxDecoration(
+          color: AppColors.bgCanvas,
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
+        child: Row(
+          children: [
+            _GradeBadge(p.grade),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Tooltip(
+                message: p.name,
+                child: Text(
+                  p.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MobileType.control.style(),
+                ),
               ),
             ),
-          ),
-          IconButton(
-            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-            padding: EdgeInsets.zero,
-            tooltip: 'Remove ${p.name}',
-            onPressed: onRemove,
-            icon: const Icon(Icons.close, size: 16),
-          ),
-        ],
+            IconButton(
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              padding: EdgeInsets.zero,
+              tooltip: 'Remove ${p.name}',
+              onPressed: onRemove,
+              icon: const Icon(Icons.close, size: 16),
+            ),
+          ],
+        ),
       ),
     );
   }
