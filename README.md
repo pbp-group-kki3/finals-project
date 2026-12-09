@@ -45,7 +45,7 @@ With the app, users can:
 | Django backend repository | [pbp-group-kki3/midterm-project](https://github.com/pbp-group-kki3/midterm-project) |
 | PWS deployment · API base URL | TBD |
 | Figma design | [SpoonFeed Mobile Wireframes](https://www.figma.com/design/CPywGGQPpltri1IsAXi0hK/PBP-MIDTERM-PROJECT---KKI-KELOMPOK-3?node-id=1122-10105) |
-| APK · GitHub Release | [TBD](https://github.com/pbp-group-kki3/finals-project/releases/tag/v1.0.0) |
+| APK · GitHub Release | [v1.0.1](https://github.com/pbp-group-kki3/finals-project/releases/tag/v1.0.1) |
 
 ---
 
@@ -369,31 +369,50 @@ flutter test
 
 ### ✨ Highlights
 
-- **Discover tab.** Search and browse share one screen, with a loading skeleton, a "No products found" state, and a "Products unavailable" state with a Try again button when Open Food Facts can't be reached.
-- **Filters.** Quick chips toggle one filter each. The Filters & sort dialog covers grade, labels, processing level, ingredients and allergens to avoid, and sorting by best grade. Signed-in members also see which products fit their saved preferences.
-- **Product detail.** The full page shows the grade breakdown, nutrition, ingredients, environment data and up to three better alternatives, with the heart and "+ Compare" also available there.
-- **Favorites.** The heart flips right away and is undone if the server refuses. A heart changed on the detail page also updates the list. Guests get a login prompt instead.
-- **Compare.** Two or three products can be picked and sent to [Product Comparison](#product-comparison).
-- **Reliability.** Only the newest request may update the screen, so a slow older search can't overwrite a newer one. If a request fails, the last results already loaded stay on screen.
-- **Structure.** Code is split into models, a service for the Django API, a `DiscoverProvider` for state, and widgets built on the shared core components in `lib/core/`.
+- **Discover tab.** Search and browse share one screen. The header (title, search field, Filters & sort button and quick chips) stays on screen in every state: a loading skeleton, the results, "No products found" with a Clear filters button, and "Products unavailable" with Retry when Open Food Facts can't be reached.
+- **Search that respects the API.** A search only runs when it is submitted, never on every keystroke, so the app stays inside Open Food Facts' rate limit. Clearing the field only calls the API again if a search was actually showing.
+- **Filters.** Quick chips (Halal, Grade A–B, Not ultra-processed) toggle one filter each and keep the others. The Filters & sort dialog covers grade, labels, processing level, allergens to avoid and sorting by best grade. It edits a draft, so nothing changes until Apply, and closing it keeps the current results. The button shows how many filters are active.
+- **Product detail.** A full page, not a pop-up, matching the Figma frame: breadcrumb back to Discover, photo, brand and barcode, tags, the four scores, how the grade is built (one bar per part of the score), nutrition, ingredients, environment data and up to three better alternatives. Values the API doesn't have are shown as "Not available" instead of being hidden.
+- **Favorites.** The heart flips right away and is undone if the server refuses. A heart changed on the detail page also updates the list. Guests get a login prompt instead of an error.
+- **Preferences.** Signed-in members see whether each product fits their saved diet and allergies, on the card and on the detail page.
+- **Compare.** Up to three products can be picked from the list or the detail page and sent to [Product Comparison](#product-comparison). A fourth pick is refused with a message instead of silently replacing one.
+- **Meal of the Day.** The banner from [Food of the Day](#food-of-the-day) sits on the Discover tab, with save and "See recipe".
+- **Responsive.** Cards stack on a phone and flow into columns on a tablet, using the shared `ResponsiveGrid`.
+
+### 🛠️ Under the hood
+
+- **Clean layers.** Models, a `ProductService` for the Django API, a `DiscoverProvider` (`ChangeNotifier`) for state, and screens and widgets built on the shared core components in `lib/core/`, so the module looks like the rest of the app without duplicating them.
+- **Only the newest answer wins.** Every request gets an ID, and only the newest one may update the screen, so a slow older search can never overwrite a newer one.
+- **Offline-friendly.** The last good answer for each search is kept in memory. If a request fails, those results stay on screen with a note that they are saved results, and Retry skips the saved copy to try the server again.
+- **Friendly errors.** Django REST Framework errors are mapped to clear states: `403` opens the login prompt, `404` shows "Product not found", `429` asks the user to slow down, and `503` or a dropped connection shows "Products unavailable" with Retry. Nothing crashes on a network error.
+- **Defensive parsing.** Every field from the API may be missing or `null`; the models fall back to safe values or `?` instead of throwing.
+- **Backend.** The Django REST Framework endpoints in the [Product Discovery](#product-discovery) section reuse the website's own search, grading and filter code, so the app and the website always agree on products and grades.
+
+### 🤝 Beyond the module
+
+- **Kept Open Food Facts from getting stuck.** Found and fixed a backend bug where one failed recommendation lookup marked the whole product API as down, and the "down" flag renewed itself on every request so it never cleared without restarting the server. Recommendations now use an endpoint that works on the Indonesian server, a failed lookup no longer takes search down, and the flag always expires after 90 seconds. The Django test suite for the `main` app (156 tests) passes after the fix.
+- **Helped get the Profiles test suite green.** Traced nine failing tests on `feat/profiles` to two buttons that crashed without a `Material` ancestor and to tests that no longer matched the screens, and fixed them (109 tests passing across the app afterwards).
 
 ### 🤖 AI Disclosure
 
 | Model | Used for |
 |---|---|
-| Claude Opus 5.5 | The Django REST Framework endpoints for Product Discovery (`main/serializers.py`, `main/api_views.py`, `main/api_urls.py`), checking them in a separate test copy of the Django project, and helping build the Flutter Discover module (models, API service, provider, screens and widgets) and its tests |
+| Claude Opus 5.5 | The Django REST Framework endpoints for Product Discovery (`main/serializers.py`, `main/api_views.py`, `main/api_urls.py`), checking them in a separate test copy of the Django project, helping build the Flutter Discover module (models, API service, provider, screens and widgets) and its tests, diagnosing and fixing the Open Food Facts "down" flag bug in the backend, fixing the failing Profiles tests, and drafting this README section |
 
 **What was corrected or verified by hand**
 
 - The endpoints reuse the website's existing search, grading and filter code, so the app and the website show the same products and grades. Their responses (`200`, `201`, `403`, `404`, `429`, `503`) were checked before anything was committed.
-- The screens were compared with the team's Figma frames and the shared design system, and the module was run and checked in Chrome against the local Django backend.
-- Claude never had write access to the repository and never committed, pushed or merged anything. Every commit and PR was made by Rebecca.
+- The screens were compared with the team's Figma frames and the shared design system, and the module was run and checked in Chrome against the local Django backend. Several screens were sent back when they didn't match Figma closely enough, including the product detail page, which was rebuilt as a full page.
+- Claude never pushed or merged anything and never opened a PR. It made two commits at Rebecca's explicit request (the Profiles test fixes on `feat/profiles` and the down-flag fix in the Django repository), which she reviewed before pushing. Every other commit, every push and every PR was made by Rebecca.
 
 ### 🧪 Testing
 
 | Check | Result |
 |---|---|
-| `test/discover_test.dart` | 26 tests covering the product models, the API service, `DiscoverProvider`, and the Discover and product detail screens |
+| `test/discover_test.dart` | **28 tests, all passing**, covering the product models, the API service, `DiscoverProvider`, the Discover and product detail screens and the Filters & sort dialog |
+| Line coverage of `lib/features/main/` (`flutter test --coverage`) | **85.6%** overall. `ProductService`, `ProductFilters`, the loading and error states and the score strip are at **100%**; the filters dialog is at 98.5%, the product card at 97.3% and `DiscoverProvider` at 94.7% |
+| Layout | No overflow at 360, 390 and 820 px wide (small phone, standard phone and tablet), checked by widget tests |
+| Behaviour covered by tests | Missing API fields, repeated filter keys in the URL, every DRF error mapped to the right state, network errors, typing not calling the API, the filter badge, quick chips keeping other filters, the favorite rollback, the three-product compare limit, guest login prompts, the saved-results fallback and Retry skipping it |
 | Live in Chrome against the local Django backend | Works: searching and browsing, quick chips and the Filters & sort dialog, product detail, saving and unsaving products, the login prompt for guests, and picking products to compare |
 | Pending | Not yet tested on the deployed PWS server or on Android |
 
@@ -474,17 +493,27 @@ flutter test
 
 **Module:** [Product Comparison](#product-comparison) &nbsp;|&nbsp; **NPM:** 2506558466
 
-<!-- TODO (Alyssa): screenshot or GIF with a short caption, e.g. docs/readme/comparison.png -->
+<img src="docs/readme/comparison.jpg" alt="Compare screen with three products side by side" width="400">
+
+*SpoonFeed's Compare screen shows product scores and nutrition information side by side, highlighting the best available value for each metric.*
 
 ### 🤖 AI Disclosure
 
-<!-- TODO (Alyssa): tool used, what it was asked to do, and what was corrected or verified -->
-Coming soon.
+| Model | Used for |
+|---|---|
+| OpenAI Codex with GPT-6.2 Astra (High reasoning) | Connecting the Flutter comparison screen to the Django API and debugging the save flow |
+
+**What was corrected or verified by hand**
+
+- The save error was reproduced by Alyssa in Chrome, and the exact message was shared so the cause could be investigated: the backend rejected requests coming from `localhost:7357`.
 
 ### 🧪 Testing
 
-<!-- TODO (Alyssa): what was tested on Chrome or Android, results, and anything pending -->
-Coming soon.
+| Check | Result |
+|---|---|
+| Comparing three products in Chrome | Works: three products picked from Discovery all appear side by side in Compare. Olive oil is highlighted for the highest SpoonFeed grade, instant noodles for the highest Green-Score, and the noodles' missing Nutri-Score shows as "Not available" |
+| Saving a comparison in Chrome | The app showed an error about the app address |
+| Pending | A successful save and reopen of a comparison is still unconfirmed in manual testing |
 
 [Back to team](#team)
 
