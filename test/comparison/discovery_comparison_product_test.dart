@@ -2,8 +2,8 @@ import 'fixture_repository.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spoonfed_mobile/features/comparison/controllers/comparison_controller.dart';
-import 'package:spoonfed_mobile/features/comparison/data/comparison_fixtures.dart';
-import 'package:spoonfed_mobile/features/comparison/data/discovery_comparison_product.dart';
+import 'package:spoonfed_mobile/features/comparison/services/comparison_fixtures.dart';
+import 'package:spoonfed_mobile/features/comparison/services/discovery_comparison_product.dart';
 import 'package:spoonfed_mobile/features/main/models/product.dart';
 
 void main() {

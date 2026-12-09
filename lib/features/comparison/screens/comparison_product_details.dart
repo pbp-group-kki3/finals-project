@@ -10,9 +10,10 @@ import '../../main/providers/discover_provider.dart';
 import '../../main/widgets/login_prompt.dart';
 import '../../main/widgets/product_actions.dart';
 import 'package:provider/provider.dart';
-import '../data/discovery_comparison_product.dart';
-import '../data/comparison_models.dart';
+import '../services/discovery_comparison_product.dart';
+import '../services/comparison_models.dart';
 
+/// Opens Discovery’s detail layout with the values already loaded for this comparison.
 Future<void> showComparisonProductDetails(
   BuildContext context,
   ComparisonProduct product,
