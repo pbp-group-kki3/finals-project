@@ -35,6 +35,7 @@ class FeaturedArticleCard extends StatelessWidget {
                 children: [
                   SpoonFeedImage(
                     image: article.coverImage,
+                    placeholderIcon: Icons.local_cafe_outlined,
                     label:
                         article.coverImageLabel ??
                         '${article.topic.label} cover',

@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:pbp_django_auth/pbp_django_auth.dart';
+import 'package:provider/provider.dart';
 import 'mobile_layouts.dart';
 import 'mobile_navigation.dart';
 import '../../features/main/screens/discover_page.dart';
 import '../../features/food_of_the_day/screens/food_of_the_day_page.dart';
+import '../../features/food_of_the_day/widgets/login_prompt_dialog.dart';
 import '../../features/meal_plan/screens/meal_plan_page.dart';
 import '../../features/comparison/screens/comparison_page.dart';
 import '../../features/blog/screens/blog_page.dart';
 import '../../features/profiles/screens/profile_page.dart';
+import '../../features/profiles/services/profile_service.dart';
 
 enum SecondaryDestination { foodOfTheDay, comparison }
 
@@ -32,17 +36,45 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   PrimaryDestination _primary = PrimaryDestination.discovery;
   SecondaryDestination? _secondary;
-  bool _dailyVisited = false;
+  bool _checkingAccess = false;
 
-  void _select(PrimaryDestination destination) => setState(() {
-    _primary = destination;
-    _secondary = null;
-  });
+  Future<bool> _requireLogin(String message) async {
+    if (_checkingAccess) return false;
+    _checkingAccess = true;
+    try {
+      final request = context.read<CookieRequest>();
+      if (await ProfileService(request).checkSession()) return mounted;
+      if (!mounted) return false;
+      final signedIn = await promptFoodOfTheDayLogin(
+        context,
+        description: message,
+      );
+      return mounted && signedIn && request.loggedIn;
+    } finally {
+      _checkingAccess = false;
+    }
+  }
 
-  void _open(SecondaryDestination destination) => setState(() {
-    _secondary = destination;
-    if (destination == SecondaryDestination.foodOfTheDay) _dailyVisited = true;
-  });
+  Future<void> _select(PrimaryDestination destination) async {
+    if (destination == PrimaryDestination.mealPlan &&
+        !await _requireLogin('Log in to open Meal Plan.')) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _primary = destination;
+      _secondary = null;
+    });
+  }
+
+  Future<void> _open(SecondaryDestination destination) async {
+    if (destination == SecondaryDestination.foodOfTheDay &&
+        !await _requireLogin('Log in to see the full recipe.')) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _secondary = destination);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,14 +93,17 @@ class _AppShellState extends State<AppShell> {
               : PrimaryDestination.values.length + secondary.index,
           children: [
             const DiscoverPage(),
-            const MealPlanPage(),
+            if (_primary == PrimaryDestination.mealPlan)
+              const MealPlanPage()
+            else
+              const SizedBox.shrink(),
             const BlogPage(),
             ProfilePage(
               onNavigateToDiscover: () => _select(PrimaryDestination.discovery),
             ),
             // This feature supplies explicit ListView padding. Reserve the floating bar
             // inset here so the last row remains reachable without changing the page.
-            if (_dailyVisited)
+            if (secondary == SecondaryDestination.foodOfTheDay)
               SafeArea(
                 top: false,
                 child: FoodOfTheDayPage(

@@ -276,6 +276,17 @@ class _DiscoverViewState extends State<_DiscoverView> {
   List<Widget> _content(DiscoverProvider provider) {
     return [
       const SizedBox(height: 16),
+      if (_meal?.recipe != null) ...[
+        FoodOfTheDayBanner(
+          meal: _meal!,
+          onOpen: () => AppShell.openSecondary(
+            context,
+            SecondaryDestination.foodOfTheDay,
+          ),
+          onSave: _saveMeal,
+        ),
+        const SizedBox(height: 16),
+      ],
       Text('Discover products', style: MobileType.page.style()),
       const SizedBox(height: 8),
       _searchRow(),
@@ -346,17 +357,6 @@ class _DiscoverViewState extends State<_DiscoverView> {
             ),
         ],
       ),
-      if (_meal?.recipe != null) ...[
-        const SizedBox(height: 8),
-        FoodOfTheDayBanner(
-          meal: _meal!,
-          onOpen: () => AppShell.openSecondary(
-            context,
-            SecondaryDestination.foodOfTheDay,
-          ),
-          onSave: _saveMeal,
-        ),
-      ],
     ];
   }
 }
