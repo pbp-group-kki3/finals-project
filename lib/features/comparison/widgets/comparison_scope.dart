@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import '../controllers/comparison_controller.dart';
-import '../data/comparison_api.dart';
+import '../services/comparison_api.dart';
 
 /// Owns a controller only when the caller hasn't supplied its session scope.
 class ComparisonScope extends StatelessWidget {
@@ -46,6 +46,7 @@ class _SessionScopeState extends State<_SessionScope> {
           : null;
     },
   );
+  // The scope that creates the store also owns its session monitor and HTTP client.
   Timer? monitor;
   @override
   void initState() {

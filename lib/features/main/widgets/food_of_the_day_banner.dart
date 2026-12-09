@@ -6,7 +6,7 @@ import '../../food_of_the_day/models/meal_of_the_day.dart';
 import '../../../core/widgets/mobile_actions.dart';
 import 'product_actions.dart';
 
-/// "Meal of the Day" card at the end of the Discover results. It only shows
+/// "Meal of the Day" card at the top of Discovery. It only shows
 /// today's meal; the full recipe lives in the Food of the Day module.
 class FoodOfTheDayBanner extends StatelessWidget {
   const FoodOfTheDayBanner({

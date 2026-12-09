@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../profiles/screens/login_page.dart';
+import '../../profiles/widgets/spoonfed_widgets.dart'
+    show showSpoonFeedConfirmDialog;
 import '../../../core/widgets/mobile_actions.dart';
 import '../../../core/widgets/mobile_feedback.dart';
 
@@ -9,27 +11,15 @@ import '../../../core/widgets/mobile_feedback.dart';
 Future<bool> showDeleteArticleDialog(
   BuildContext context, {
   required String articleTitle,
-}) async {
-  final result = await showSpoonFeedDialog<bool>(
-    context,
-    builder: (dialogContext) => SpoonFeedDialog(
-      title: 'Delete article?',
-      description:
-          'Are you sure you want to delete "$articleTitle"? This action cannot be undone.',
-      secondary: MobileAction(
-        'Cancel',
-        () => Navigator.of(dialogContext).pop(false),
-        style: MobileActionStyle.secondary,
-      ),
-      primary: MobileAction(
-        'Delete',
-        () => Navigator.of(dialogContext).pop(true),
-        style: MobileActionStyle.destructive,
-      ),
-    ),
-  );
-  return result ?? false;
-}
+  bool removeBookmark = false,
+}) => showSpoonFeedConfirmDialog(
+  context,
+  title: 'Delete article?',
+  description: removeBookmark
+      ? 'Permanently delete "$articleTitle" and remove it from your saved articles?'
+      : 'Permanently delete "$articleTitle"?',
+  confirmLabel: 'Delete',
+);
 
 /// Shows a lightweight authentication-required prompt when a guest triggers an
 /// action that requires sign-in and no external auth callback is wired yet.

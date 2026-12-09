@@ -59,7 +59,9 @@ Map<String, dynamic> detailBody() => {
 
 /// Stands in for the real CookieRequest so no network is touched.
 class FakeRequest extends CookieRequest {
-  FakeRequest({this.onGet, this.onPost});
+  FakeRequest({this.onGet, this.onPost, this.dailyFeed = const {'error': 'offline'}});
+
+  final Map<String, dynamic> dailyFeed;
 
   Future<dynamic> Function(String url)? onGet;
   Future<dynamic> Function(String url, dynamic data)? onPost;
@@ -68,7 +70,7 @@ class FakeRequest extends CookieRequest {
   @override
   Future<dynamic> get(String url) async {
     // The Food of the Day banner asks for its own endpoint; it is not a product call.
-    if (url.contains('/api/food-of-the-day/')) return {'error': 'offline'};
+    if (url.contains('/api/food-of-the-day/')) return dailyFeed;
     urls.add(url);
     return onGet!(url);
   }
@@ -325,6 +327,20 @@ void main() {
       expect(find.byTooltip('Filters and sort'), findsOneWidget);
     });
 
+    testWidgets('daily recipe appears above Discovery even with no product results', (tester) async {
+      final request = FakeRequest(
+        onGet: (_) async => listBody([]),
+        dailyFeed: {
+          'today': {'recipe': {'title': 'Today’s lentil soup'}},
+          'past_meals': [],
+        },
+      );
+      await pump(tester, request);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('Today’s lentil soup')).dy,
+          lessThan(tester.getTopLeft(find.text('Discover products')).dy));
+    });
+
     testWidgets('shows the no-results state and clears filters', (
       tester,
     ) async {
@@ -332,6 +348,7 @@ void main() {
       await pump(tester, request);
       await tester.pumpAndSettle();
       expect(find.text('No products found'), findsOneWidget);
+      expect(find.text('Food of the Day'), findsOneWidget);
       await tester.tap(find.text('Clear filters'));
       await tester.pumpAndSettle();
       expect(request.urls.length, 2);
@@ -402,7 +419,7 @@ void main() {
       expect(find.text('Log in to continue'), findsOneWidget);
     });
 
-    testWidgets('members can compare up to the limit with feedback', (
+    testWidgets('members can select and remove a product without a snackbar', (
       tester,
     ) async {
       final request = FakeRequest(
@@ -416,6 +433,12 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
       expect(find.text('1 of 3 selected'), findsOneWidget);
       expect(find.text('✓ Added'), findsOneWidget);
+
+      await tester.tap(find.text('✓ Added'));
+      await tester.pumpAndSettle();
+      expect(find.text('+ Compare'), findsOneWidget);
+      expect(find.text('1 of 3 selected'), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     for (final size in [

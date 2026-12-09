@@ -1,6 +1,6 @@
-import 'package:spoonfed_mobile/features/comparison/data/comparison_api.dart';
-import 'package:spoonfed_mobile/features/comparison/data/comparison_fixtures.dart';
-import 'package:spoonfed_mobile/features/comparison/data/comparison_models.dart';
+import 'package:spoonfed_mobile/features/comparison/services/comparison_api.dart';
+import 'package:spoonfed_mobile/features/comparison/services/comparison_fixtures.dart';
+import 'package:spoonfed_mobile/features/comparison/services/comparison_models.dart';
 
 class FixtureRepository implements ComparisonRepository {
   final records = <int, SavedComparison>{};
