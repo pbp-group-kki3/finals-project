@@ -2,22 +2,16 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import '../data/blog_api.dart';
-import '../data/blog_fixtures.dart';
 import '../models/blog_article.dart';
 
-/// In-memory state controller for the Blog frontend (Phases 2–4).
-///
-/// Manages local fixtures, search, topic filtering, saved article IDs,
-/// CRUD actions, and inline comments/replies/likes without backend calls.
+/// Blog state for the Django-backed feed and explicitly injected previews.
 class BlogController extends ChangeNotifier {
   BlogController({
     List<BlogArticle>? initialArticles,
     Set<String>? initialSavedIds,
-    bool isAuthenticated = true,
-    String? currentUsername = BlogFixtures.demoAuthorName,
     bool isStaff = false,
   }) : _articles = List<BlogArticle>.from(
-         initialArticles ?? BlogFixtures.initialArticles(),
+         initialArticles ?? const <BlogArticle>[],
        ),
        _savedArticleIds = Set<String>.from(initialSavedIds ?? const <String>{}),
        _isAuthenticated = isAuthenticated,
@@ -510,6 +504,14 @@ class BlogController extends ChangeNotifier {
     return added;
   }
 
+  String get _localAuthor {
+    final name = _currentUsername;
+    if (!_isAuthenticated || name == null || name.trim().isEmpty) {
+      throw StateError('Sign in to write.');
+    }
+    return name;
+  }
+
   /// Creates and inserts a new local article at the top of the feed.
   BlogArticle createArticle({
     required String title,
@@ -523,7 +525,7 @@ class BlogController extends ChangeNotifier {
       id: 'local-article-${++_idSequence}',
       title: title.trim(),
       topic: resolvedTopic,
-      authorName: _currentUsername ?? BlogFixtures.demoAuthorName,
+      authorName: _localAuthor,
       summary: summary.trim(),
       body: body.trim(),
       createdAt: DateTime.now(),
@@ -583,7 +585,7 @@ class BlogController extends ChangeNotifier {
 
     final comment = BlogComment(
       id: 'local-comment-${++_idSequence}',
-      authorName: _currentUsername ?? BlogFixtures.demoAuthorName,
+      authorName: _localAuthor,
       body: trimmed,
       createdAt: DateTime.now(),
     );
@@ -604,7 +606,7 @@ class BlogController extends ChangeNotifier {
 
     final reply = BlogComment(
       id: 'local-reply-${++_idSequence}',
-      authorName: _currentUsername ?? BlogFixtures.demoAuthorName,
+      authorName: _localAuthor,
       body: trimmed,
       createdAt: DateTime.now(),
     );
