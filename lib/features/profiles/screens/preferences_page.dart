@@ -29,19 +29,23 @@ class _PreferencesPageState extends State<PreferencesPage> {
   late UserProfile _profile;
   late Set<String> _selectedDiets;
   late Set<String> _selectedAllergies;
-  late TextEditingController _calorieController;
+  final _calorieController = TextEditingController();
+  late bool _editing;
   bool _isSaving = false;
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _profile = widget.initialProfile;
-    _selectedDiets = _profile.diet.toSet();
-    _selectedAllergies = widget.initialProfile.allergies.toSet();
-    _calorieController = TextEditingController(
-      text: widget.initialProfile.calorieTarget?.toString() ?? '',
-    );
+    _editing = !widget.readOnly;
+    _loadProfile(widget.initialProfile);
+  }
+
+  void _loadProfile(UserProfile profile) {
+    _profile = profile;
+    _selectedDiets = profile.diet.toSet();
+    _selectedAllergies = profile.allergies.toSet();
+    _calorieController.text = profile.calorieTarget?.toString() ?? '';
   }
 
   @override
@@ -50,19 +54,22 @@ class _PreferencesPageState extends State<PreferencesPage> {
     super.dispose();
   }
 
-  Future<void> _edit() async {
-    final updated = await Navigator.of(context).push<UserProfile>(
-      MaterialPageRoute(
-        builder: (_) => PreferencesPage(initialProfile: _profile),
-      ),
-    );
-    if (!mounted || updated == null) return;
+  void _showSaved(UserProfile profile) {
+    FocusScope.of(context).unfocus();
     setState(() {
-      _profile = updated;
-      _selectedDiets = updated.diet.toSet();
-      _selectedAllergies = updated.allergies.toSet();
-      _calorieController.text = updated.calorieTarget?.toString() ?? '';
+      _loadProfile(profile);
+      _editing = false;
+      _errorMessage = null;
     });
+  }
+
+  void _back() {
+    if (_isSaving) return;
+    if (_editing && widget.readOnly) {
+      _showSaved(_profile);
+      return;
+    }
+    Navigator.of(context).pop(widget.readOnly ? _profile : null);
   }
 
   Future<void> _savePreferences() async {
@@ -92,7 +99,11 @@ class _PreferencesPageState extends State<PreferencesPage> {
       );
       if (!mounted) return;
       showSpoonFeedSnackBar(context, 'Preferences updated successfully.');
-      Navigator.of(context).pop(updated);
+      if (widget.readOnly) {
+        _showSaved(updated);
+      } else {
+        Navigator.of(context).pop(updated);
+      }
     } on ProfileApiException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);
@@ -111,26 +122,25 @@ class _PreferencesPageState extends State<PreferencesPage> {
     return PopScope<UserProfile>(
       canPop: !widget.readOnly && !_isSaving,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && widget.readOnly) Navigator.of(context).pop(_profile);
+        if (!didPop) _back();
       },
       child: SpoonFeedProfileTheme(
         child: SpoonFeedSecondaryLayout(
           title: 'Food preferences',
           compact: true,
-          onBack: () {
-            if (!_isSaving) {
-              Navigator.of(context).pop(widget.readOnly ? _profile : null);
-            }
-          },
-          action: widget.readOnly
+          onBack: _back,
+          action: !_editing
               ? SizedBox(
                   width: double.infinity,
-                  child: MobileAction('Edit preferences', _edit),
+                  child: MobileAction(
+                    'Edit preferences',
+                    () => setState(() => _editing = true),
+                  ),
                 )
               : SpoonFeedActionRow(
                   secondary: MobileAction(
                     'Cancel',
-                    _isSaving ? null : () => Navigator.of(context).pop(),
+                    _isSaving ? null : _back,
                     style: MobileActionStyle.secondary,
                   ),
                   primary: MobileAction(
@@ -157,8 +167,8 @@ class _PreferencesPageState extends State<PreferencesPage> {
                       label: choice.label,
                       dense: true,
                       selected: selected,
-                      readOnly: widget.readOnly,
-                      onPressed: widget.readOnly || _isSaving
+                      readOnly: !_editing,
+                      onPressed: !_editing || _isSaving
                           ? null
                           : () {
                               setState(() {
@@ -183,8 +193,8 @@ class _PreferencesPageState extends State<PreferencesPage> {
                       label: choice.label,
                       dense: true,
                       selected: selected,
-                      readOnly: widget.readOnly,
-                      onPressed: widget.readOnly || _isSaving
+                      readOnly: !_editing,
+                      onPressed: !_editing || _isSaving
                           ? null
                           : () {
                               setState(() {
@@ -201,8 +211,8 @@ class _PreferencesPageState extends State<PreferencesPage> {
                 const SizedBox(height: AppSpacing.gap),
                 SpoonFeedTextField(
                   label: 'Daily calorie target',
-                  placeholder: widget.readOnly ? 'Not set' : '1800',
-                  readOnly: widget.readOnly || _isSaving,
+                  placeholder: !_editing ? 'Not set' : '1800',
+                  readOnly: !_editing || _isSaving,
                   controller: _calorieController,
                   keyboardType: TextInputType.number,
                   compactLabel: true,

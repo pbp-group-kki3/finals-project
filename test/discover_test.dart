@@ -59,8 +59,13 @@ Map<String, dynamic> detailBody() => {
 
 /// Stands in for the real CookieRequest so no network is touched.
 class FakeRequest extends CookieRequest {
-  FakeRequest({this.onGet, this.onPost});
+  FakeRequest({
+    this.onGet,
+    this.onPost,
+    this.mealResponse = const {'error': 'offline'},
+  });
 
+  final Map<String, dynamic> mealResponse;
   Future<dynamic> Function(String url)? onGet;
   Future<dynamic> Function(String url, dynamic data)? onPost;
   final List<String> urls = [];
@@ -68,7 +73,7 @@ class FakeRequest extends CookieRequest {
   @override
   Future<dynamic> get(String url) async {
     // The Food of the Day banner asks for its own endpoint; it is not a product call.
-    if (url.contains('/api/food-of-the-day/')) return {'error': 'offline'};
+    if (url.contains('/api/food-of-the-day/')) return mealResponse;
     urls.add(url);
     return onGet!(url);
   }
@@ -309,6 +314,25 @@ void main() {
         ),
       );
     }
+
+    testWidgets('shows today’s recipe above search even with no products', (
+      tester,
+    ) async {
+      final request = FakeRequest(
+        onGet: (_) async => listBody([]),
+        mealResponse: {
+          'today': {
+            'recipe': {'title': 'Bean soup'},
+          },
+        },
+      );
+      await pump(tester, request);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('Bean soup')).dy,
+        lessThan(tester.getTopLeft(find.text('Discover products')).dy),
+      );
+    });
 
     testWidgets('shows the loading skeleton, then product cards', (
       tester,
