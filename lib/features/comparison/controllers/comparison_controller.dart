@@ -21,6 +21,7 @@ class ComparisonController extends ChangeNotifier {
   bool _disposed = false;
   bool _expired = false;
   ComparisonResult? _lastPreview;
+  Future<ComparisonResult>? _pendingPreview;
   final _selected = <ComparisonProduct>[];
   final _saved = <int, SavedComparison>{};
   int? _activeSave;
@@ -103,14 +104,23 @@ class ComparisonController extends ChangeNotifier {
     _activeSave = null;
     if (next.isEmpty) _lastPreview = null;
     _selectionVersion++;
+    _pendingPreview = null;
     _changed();
   }
 
-  Future<ComparisonResult> preview() async {
+  Future<ComparisonResult> preview() => _pendingPreview ??= _loadPreview();
+
+  Future<ComparisonResult> _loadPreview() async {
     final version = _selectionVersion;
-    final table = await repository.preview(_selected.map((p) => p.id).toList());
-    if (version == _selectionVersion) _lastPreview = table;
-    return table;
+    try {
+      final table = await Future.sync(
+        () => repository.preview(_selected.map((p) => p.id).toList()),
+      );
+      if (version == _selectionVersion) _lastPreview = table;
+      return table;
+    } finally {
+      if (version == _selectionVersion) _pendingPreview = null;
+    }
   }
 
   ComparisonResult get remainingProduct {

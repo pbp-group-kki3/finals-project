@@ -19,7 +19,7 @@ import 'package:spoonfed_mobile/features/comparison/screens/comparison_page.dart
 
 void main() {
   testWidgets(
-    'API results render at all six widths with long names, missing images and missing metrics',
+    'API results render at eight mobile and tablet widths with long names, missing images and missing metrics',
     (t) async {
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
@@ -91,12 +91,13 @@ void main() {
         });
       }
       final boundary = GlobalKey();
-      for (final width in [320, 390, 430, 768, 1024, 1440]) {
-        t.view.physicalSize = Size(width.toDouble(), 900);
+      for (final width in [320, 360, 390, 430, 600, 768, 1024, 1440]) {
+        t.view.physicalSize = Size(width.toDouble(), width == 1024 ? 600 : 900);
         await t.pumpWidget(
           RepaintBoundary(
             key: boundary,
             child: MaterialApp(
+              key: ValueKey(width),
               debugShowCheckedModeBanner: false,
               theme: AppTheme.mobile,
               home: ComparisonPage(controller: store),
@@ -108,10 +109,17 @@ void main() {
           find.text('Unsweetened vanilla oat drink with added calcium'),
           findsOneWidget,
         );
+        if (find.text('✓ Better').evaluate().isEmpty) {
+          await t.drag(
+            find.byKey(const ValueKey('comparison-vertical')),
+            const Offset(0, -280),
+          );
+          await t.pumpAndSettle();
+        }
         expect(find.text('✓ Better'), findsOneWidget);
         expect(find.text('Not available'), findsOneWidget);
         expect(t.takeException(), isNull);
-        if (evidence != null) {
+        if (evidence != null && (width == 390 || width == 768)) {
           await t.runAsync(() async {
             final box =
                 boundary.currentContext!.findRenderObject()!

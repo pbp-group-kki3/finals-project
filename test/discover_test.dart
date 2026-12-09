@@ -402,7 +402,7 @@ void main() {
       expect(find.text('Log in to continue'), findsOneWidget);
     });
 
-    testWidgets('members can compare up to the limit with feedback', (
+    testWidgets('members can select and remove a product without a snackbar', (
       tester,
     ) async {
       final request = FakeRequest(
@@ -416,6 +416,12 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
       expect(find.text('1 of 3 selected'), findsOneWidget);
       expect(find.text('✓ Added'), findsOneWidget);
+
+      await tester.tap(find.text('✓ Added'));
+      await tester.pumpAndSettle();
+      expect(find.text('+ Compare'), findsOneWidget);
+      expect(find.text('1 of 3 selected'), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     for (final size in [

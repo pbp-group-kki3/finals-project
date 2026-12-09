@@ -7,7 +7,10 @@ import '../../../core/widgets/mobile_navigation.dart';
 import '../../main/providers/discover_provider.dart';
 import '../../main/widgets/login_prompt.dart';
 import '../../profiles/screens/profile_page.dart';
+import '../../profiles/widgets/spoonfed_widgets.dart'
+    show showSpoonFeedSnackBar;
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/mobile_tokens.dart';
 import '../../../core/widgets/mobile_layouts.dart';
 import '../controllers/comparison_controller.dart';
 import '../services/comparison_models.dart';
@@ -104,6 +107,14 @@ class _ComparisonPageState extends State<ComparisonPage> {
                 'Your selection changed. Reopen this form.',
               );
             }
+            if (mounted && session == store.sessionVersion) {
+              showSpoonFeedSnackBar(
+                context,
+                store.isSaved
+                    ? 'Comparison saved.'
+                    : 'Previous selection saved.',
+              );
+            }
           } else {
             await store.edit(old.id, name, notes);
           }
@@ -122,8 +133,10 @@ class _ComparisonPageState extends State<ComparisonPage> {
           message: '${p.name}\n\nRemove this product from your comparison?',
           action: 'Remove product',
         ) &&
-        mounted) {
+        mounted &&
+        controller.contains(p.id)) {
       controller.remove(p.id);
+      showSpoonFeedSnackBar(context, 'Product removed from comparison.');
     }
   }
 
@@ -190,47 +203,26 @@ class _ComparisonPageState extends State<ComparisonPage> {
     return SpoonFeedSecondaryLayout(
       title: record?.name ?? 'Compare',
       onBack: _back,
-      titleAction: SpoonFeedCollectionButton.bookmark(
-        selected: archived || store.isSaved,
-        label: archived || store.isSaved
-            ? 'Saved comparison'
-            : 'Save comparison',
-        onPressed:
-            !archived &&
-                store.canCompare &&
-                !store.isSaved &&
-                result.unavailable.isEmpty
-            ? () => _metadata(context, store, null)
-            : null,
-      ),
-      action: Row(
-        children: [
-          Expanded(
-            child: OutlinedButton(
-              onPressed: archived
-                  ? () => _metadata(context, store, record)
-                  : widget.onAddProduct,
-              child: Text(
-                archived
-                    ? 'Edit details'
-                    : products.length == 3
-                    ? 'Discover'
-                    : 'Add product',
-              ),
+      titleAction: archived
+          ? null
+          : SpoonFeedCollectionButton.bookmark(
+              selected: store.isSaved,
+              label: store.isSaved ? 'Saved comparison' : 'Save comparison',
+              onPressed:
+                  store.canCompare &&
+                      !store.isSaved &&
+                      result.unavailable.isEmpty
+                  ? () => _metadata(context, store, null)
+                  : null,
             ),
-          ),
-          if (archived) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton(
-                onPressed: _back,
-                child: const Text('Back to Saved'),
-              ),
+      action: archived || lineup.length >= ComparisonController.limit
+          ? null
+          : OutlinedButton(
+              onPressed: widget.onAddProduct,
+              child: const Text('Add product'),
             ),
-          ],
-        ],
-      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (result.unavailable.isNotEmpty)
             Row(
@@ -269,6 +261,14 @@ class _ComparisonPageState extends State<ComparisonPage> {
               onRemove: archived ? null : (p) => _remove(store, p),
             ),
           ),
+          if (archived)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.margin),
+              child: OutlinedButton(
+                onPressed: () => _metadata(context, store, record),
+                child: const Text('Edit details'),
+              ),
+            ),
         ],
       ),
     );

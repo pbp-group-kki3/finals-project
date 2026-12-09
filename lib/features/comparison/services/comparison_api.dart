@@ -62,11 +62,16 @@ class ComparisonApi implements ComparisonRepository {
         }
         final cookies = session.headers['cookie'];
         if (!kIsWeb && cookies != null) request.headers['Cookie'] = cookies;
-        final csrf = kIsWeb
-            ? browserCsrfToken()
-            : session.cookies['csrftoken']?.value;
-        if (csrf != null && method != 'GET') {
-          request.headers['X-CSRFToken'] = csrf;
+        if (method != 'GET') {
+          final csrf = kIsWeb
+              ? await _request<String>(
+                  'GET',
+                  'csrf/',
+                  (data) => (data as Map)['token'] as String,
+                  success: {200},
+                )
+              : session.cookies['csrftoken']?.value;
+          if (csrf != null) request.headers['X-CSRFToken'] = csrf;
         }
       }
       if (payload != null) {
@@ -85,6 +90,14 @@ class ComparisonApi implements ComparisonRepository {
           /* Non-JSON server error. */
         }
         final detail = error is Map ? error['detail'] : null;
+        if (response.statusCode == 429) {
+          final seconds = int.tryParse(response.headers['retry-after'] ?? '');
+          throw ComparisonFailure(
+            seconds != null && seconds > 0
+                ? 'Too many requests. Try again in $seconds seconds.'
+                : 'Too many requests. Try again shortly.',
+          );
+        }
         if (response.statusCode == 401 ||
             response.statusCode == 403 &&
                 detail is String &&
@@ -92,6 +105,16 @@ class ComparisonApi implements ComparisonRepository {
           throw const ComparisonFailure(
             'Your session has expired. Log in again.',
             authenticationRequired: true,
+          );
+        }
+        if (path == 'csrf/' && response.statusCode == 404) {
+          throw const ComparisonFailure(
+            'The server needs the saved-comparison CSRF update.',
+          );
+        }
+        if (detail == 'Flutter origin is not trusted.') {
+          throw const ComparisonFailure(
+            'This app address is not configured for saving comparisons.',
           );
         }
         if (response.statusCode == 404) {

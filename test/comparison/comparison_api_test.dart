@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -35,6 +36,10 @@ void main() {
       final api = ComparisonApi(
         session,
         client: MockClient((req) async {
+          if (req.url.path.endsWith('/csrf/')) {
+            expect(req.method, 'GET');
+            return http.Response('{"token":"test-token"}', 200);
+          }
           requests.add(req);
           if (req.method == 'DELETE') return http.Response('', 204);
           if (req.method == 'GET') {
@@ -53,7 +58,14 @@ void main() {
       await api.delete(7);
       expect(requests.map((r) => r.method), ['POST', 'PATCH', 'GET', 'DELETE']);
       expect(requests.first.headers['content-type'], 'application/json');
-      expect(requests.first.headers['cookie'], 'sessionid=test');
+      if (kIsWeb) {
+        for (final request in requests.where((r) => r.method != 'GET')) {
+          expect(request.headers['X-CSRFToken'], 'test-token');
+          expect(request.headers['cookie'], isNull);
+        }
+      } else {
+        expect(requests.first.headers['cookie'], 'sessionid=test');
+      }
       expect(jsonDecode(requests.first.body), {
         'barcodes': ['001', '002'],
         'name': 'Pair',
@@ -128,6 +140,33 @@ void main() {
           ),
         );
         api.close();
+      }
+    },
+  );
+  test(
+    'throttled preview explains when to retry with or without a header',
+    () async {
+      for (final (headers, message) in [
+        ({'retry-after': '30'}, 'Too many requests. Try again in 30 seconds.'),
+        (<String, String>{}, 'Too many requests. Try again shortly.'),
+      ]) {
+        final api = ComparisonApi(
+          CookieRequest()..initialized = true,
+          client: MockClient(
+            (_) async => http.Response('{}', 429, headers: headers),
+          ),
+        );
+        addTearDown(api.close);
+        await expectLater(
+          api.preview(['001', '002']),
+          throwsA(
+            isA<ComparisonFailure>().having(
+              (e) => e.message,
+              'message',
+              message,
+            ),
+          ),
+        );
       }
     },
   );
