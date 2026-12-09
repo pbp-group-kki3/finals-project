@@ -107,15 +107,15 @@ class _ProfilePageState extends State<ProfilePage> {
         _isLoading = false;
       });
     } on ProfileApiException catch (e) {
-      if (silentAuthFailure) {
+      if (e.sessionExpired) {
         request.loggedIn = false;
       }
       if (!mounted) return;
       setState(() {
-        if (silentAuthFailure) {
+        if (e.sessionExpired) {
           _profile = null;
         }
-        _errorMessage = silentAuthFailure ? null : e.message;
+        _errorMessage = silentAuthFailure && e.sessionExpired ? null : e.message;
         _isLoading = false;
       });
     } catch (_) {
