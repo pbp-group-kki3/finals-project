@@ -11,6 +11,7 @@ import 'package:spoonfed_mobile/features/blog/screens/blog_page.dart';
 import 'package:spoonfed_mobile/features/blog/screens/create_article_page.dart';
 import 'package:spoonfed_mobile/features/blog/screens/edit_article_page.dart';
 import 'package:spoonfed_mobile/features/blog/widgets/saved_articles_list.dart';
+import 'package:spoonfed_mobile/features/blog/widgets/featured_article_card.dart';
 
 Widget _wrapWithShell(Widget child) {
   return MaterialApp(
@@ -24,6 +25,33 @@ Widget _wrapWithShell(Widget child) {
 }
 
 void main() {
+  testWidgets(
+    'a missing cover shows the coffee icon and keeps Read article usable',
+    (t) async {
+      final article = BlogFixtures.initialArticles().first.copyWith(
+        coverImage: const AssetImage('missing-blog-cover.png'),
+      );
+      var opened = false;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FeaturedArticleCard(
+              article: article,
+              isSaved: false,
+              onRead: () => opened = true,
+              onToggleSave: () {},
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.byIcon(Icons.local_cafe_outlined), findsOneWidget);
+      await t.tap(find.text('Read article'));
+      expect(opened, isTrue);
+    },
+  );
+
   testWidgets('Blog landing displays authenticated sections and all 8 topics', (
     t,
   ) async {
