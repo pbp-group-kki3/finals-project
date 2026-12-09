@@ -45,10 +45,7 @@ Future<void> showComparisonProductDetails(
       if (current == null || pendingFavorite != null) return;
       rebuild(() => pendingFavorite = saved);
       try {
-        await ProductActions(
-          onLogin: onLogin,
-          onOpenComparison: () {},
-        ).favorite(dialog, current);
+        await ProductActions(onLogin: onLogin).favorite(dialog, current);
       } finally {
         if (dialog.mounted) rebuild(() => pendingFavorite = null);
       }
